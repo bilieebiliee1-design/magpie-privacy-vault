@@ -8,6 +8,8 @@ This independent project extends [Magpie](https://github.com/yetone/magpie)’s 
 
 ![Workbench with synthetic records](assets/workbench.png)
 
+**Install:** rebuild Magpie from source with the patch below. **Open:** Insights → Masking → Vault. **Marketplace:** not listed; see [what would be required for a Community listing](MARKETPLACE.md).
+
 ## Try it
 
 Open a separate POSIX shell in this repository. You need Git and the Go toolchain in upstream `go.mod`. These commands build the headless binary (which includes the WebUI), then start a disposable demo profile rather than using your normal Magpie archive:
