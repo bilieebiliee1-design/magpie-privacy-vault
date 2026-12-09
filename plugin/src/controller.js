@@ -14,7 +14,12 @@
   let dirty = false, localKnown = false, stored = null, unlockedFromLocal = false;
   let volatileDraft = null, lockQueued = false, sealing = false, queuedForm = null, formBaseline = "";
   let recoveryForm = null, verifyNote = null;
-  let notice = null, noticeTimer, secretTimer, idleTimer, revealEpoch = 0;
+  let revealMode="value", attachId=null;
+  const contextLimit=window.VaultCrypto?.limits.contextBytes || 8192;
+  // Values/ranges never enter metadata, list/search, host messages or URLs.
+  // Keep at most one accepted editor value for atomic rejection of oversize edits.
+  const contextEditors=new Map(["handoff-context","context-attach"].map(key=>[key,{accepted:"",range:null,status:""}]));
+  let notice = null, noticeTimer, idleTimer, revealEpoch = 0;
   let zh = /^zh/i.test(navigator.language), languageOverride = false;
   const t = (a,b) => zh ? a : b;
   // Imported archives can contain user-defined types, including object keys.
@@ -36,6 +41,8 @@
     if (e?.code === "ARCHIVE_LIMIT") {
       return speak("档案超过容量限制。请拆分档案。","Archive exceeds its limits. Split it into smaller archives.");
     }
+    if (e?.code === "INVALID_CONTEXT") return speak("片段未被接收。请标记完整文字，并在其前后保留有意义的原文。","Excerpt not accepted. Mark a complete occurrence and include surrounding source text.");
+    if (e?.code === "NO_CONTEXT") return speak("这条记录没有原文片段。","No source excerpt is retained for this record.");
     if (e?.code === "AUTH_FAILED") return speak("口令不正确，或加密副本已经损坏。","Wrong passphrase or damaged encrypted copy.");
     if (e?.code === "PASSPHRASE") return speak("请输入 12 至 256 个字符的口令。","Enter a passphrase of 12 to 256 characters.");
     speak("操作未完成。请确认输入长度、口令或档案格式，再试一次。","Operation not completed. Check input length, passphrase or archive format and retry.");
@@ -46,6 +53,7 @@
     if (verifyNote) set("verify-result",t(...verifyNote));
     for (const text of document.querySelectorAll("[data-en][data-zh]")) text.textContent=zh?text.dataset.zh:text.dataset.en;
     for (const field of document.querySelectorAll("[data-en-placeholder][data-zh-placeholder]")) field.placeholder=zh?field.dataset.zhPlaceholder:field.dataset.enPlaceholder;
+    for(const key of contextEditors.keys()) showContextStatus(key);
     if(!busy) render();
   }
   const profile = window.VaultProfileStore.create({
@@ -96,9 +104,10 @@
   };
   function conceal() {
     revealEpoch++;
-    clearTimeout(secretTimer);
+    hide("hide-protected-view");
     set("secret-output","");
     hide("secret-output");
+    el("context-output").replaceChildren(); hide("context-output"); hide("context-source-hint");
     el("reveal-pass").value = "";
   }
   const reviewState = x => x.review?.status || "ordinary";
@@ -107,11 +116,12 @@
   function annotate(element, meta) {
     element.dataset.review=reviewState(meta);
     element.dataset.hasOriginal=String(meta.hasOriginal);
+    element.dataset.hasContext=String(!!meta.hasContext);
   }
   function detail(meta) {
     const area = el("detail");
     area.replaceChildren();
-    delete area.dataset.review; delete area.dataset.hasOriginal;
+    delete area.dataset.review; delete area.dataset.hasOriginal; delete area.dataset.hasContext;
     if (!meta) {
       area.append(node("p","muted",t("选择记录，查看或编辑其详情。","Select a record to see or edit its details.")));
       return;
@@ -126,8 +136,9 @@
     const strip=node("div","review-strip");
     const badge=node("span","badge case-badge",stateLabel(state));
     badge.dataset.review=state;
-    strip.append(badge,node("span","muted",meta.hasOriginal ?
-      t("已保留原文","Original retained") : t("未保留原文","No original retained")));
+    strip.append(badge,node("span","muted",meta.hasContext ?
+      t("已保留原文片段和所选位置","Source excerpt and marked occurrence retained") : meta.hasOriginal ?
+      t("仅保留原值，不含上下文","Single original value; no context") : t("未保留原文","No original retained")));
     body.append(strip);
     if(meta.review) {
       body.append(node("p","muted",t("由用户手动登记，未经 Magpie 验证。","Manually logged by the user; not verified by Magpie.")));
@@ -144,14 +155,21 @@
     }
     const actions = node("div","actions case-actions");
     if (!meta.deletedAt) {
+      if(meta.hasContext) {
+        const read=action(t("在原文片段中查看","View in context"),"view-context",meta.id);
+        read.className="primary"; actions.append(read);
+      }
       if(meta.review) {
         const mark=state==="pending";
         const b=action(mark?t("标为已复核","Mark reviewed"):t("重新打开","Reopen"),mark?"mark-reviewed":"reopen",meta.id);
-        b.className="primary"; actions.append(b);
+        if(!meta.hasContext) b.className="primary";
+        actions.append(b);
       }
+      if(meta.review) actions.append(action(meta.hasContext?t("替换原文片段","Replace excerpt"):
+        t("添加原文片段","Attach source excerpt"),"attach-context",meta.id));
       actions.append(action(t("编辑","Edit"),"edit",meta.id));
       if(meta.hasOriginal) {
-        actions.append(action(t("验证口令后查看原文","Verify to reveal"),"reveal",meta.id));
+        if(!meta.hasContext) actions.append(action(t("验证口令后查看原值","Verify to reveal value"),"reveal",meta.id));
         if(meta.review) actions.append(action(t("移除原文","Forget original"),"forget-original",meta.id));
       }
       actions.append(action(t("移入回收站","Move to trash"),"trash",meta.id));
@@ -222,7 +240,8 @@
   const offscreen=()=>document.hidden || mag?.visible===false;
   const scratchIds={
     editor:["entry-id","entry-label","entry-kind","entry-tags","entry-value","entry-note"],
-    "handoff-dialog":["handoff-label","handoff-kind","handoff-tags","handoff-note","handoff-keep-original","handoff-value"],
+    "handoff-dialog":["handoff-label","handoff-kind","handoff-tags","handoff-note","handoff-keep-original","handoff-keep-context","handoff-value","handoff-context-text"],
+    "context-attach-dialog":["context-attach-text"],
   };
   function scratchForm() {
     for(const [dialog,fields] of Object.entries(scratchIds)) {
@@ -232,6 +251,9 @@
         if(f.type==="checkbox") return f.checked;
         return f.disabled ? "" : f.value;
       })};
+      const key=dialog==="handoff-dialog"?"handoff-context":dialog==="context-attach-dialog"?"context-attach":null;
+      if(key) d.range=contextEditors.get(key).range;
+      if(key==="context-attach") d.id=attachId;
       return JSON.stringify(d)===formBaseline ? null : d;
     }
     return null;
@@ -247,17 +269,29 @@
     if(!Array.isArray(draft.fields) || draft.fields.length!==ids.length ||
       draft.fields.some((x,i)=>typeof x!==(el(ids[i]).type==="checkbox"?"boolean":"string"))) return;
     if(draft.dialog==="editor") editor(draft.fields[0]||null);
-    else handoff();
+    else if(draft.dialog==="context-attach-dialog") {
+      if(!attachContext(draft.id)) return;
+    } else handoff();
     ids.forEach((id,i)=>{
       const f=el(id);
       if(f.type==="checkbox") { f.checked=draft.fields[i]; syncConsent(); }
       else if(!f.disabled) f.value=draft.fields[i];
     });
+    const key=draft.dialog==="handoff-dialog"?"handoff-context":draft.dialog==="context-attach-dialog"?"context-attach":null;
+    if(key) {
+      const editor=contextEditors.get(key), field=el(key+"-text"), text=field.value;
+      editor.accepted=text;
+      if(Array.isArray(draft.range) && draft.range.length===2 && validRange(text,...draft.range)) {
+        editor.range=[...draft.range]; editor.status="pinned"; field.setSelectionRange(...editor.range);
+      }
+      showContextStatus(key);
+    }
   }
   function scrubWorkspace() {
     conceal();
     for(const d of document.querySelectorAll("dialog[open]")) d.close();
-    for(const id of ["edit-form","handoff-form","rotate-form","reveal-form","verify-form"]) el(id).reset();
+    for(const id of ["edit-form","rotate-form","reveal-form","verify-form"]) el(id).reset();
+    resetIntake(); resetAttachment();
     el("query").value="";
     el("export-text").value="";
     set("verify-result",""); verifyNote=null;
@@ -415,11 +449,13 @@
         // Only inspect the public envelope header. Corrupt snapshots may still be
         // deliberately replaced; a failed header read never counts as an upgrade.
         const version=text=>{try{return JSON.parse(text)?.version;}catch{return null;}};
-        const upgrade=version(snap)===2 && version(stored)===1;
+        const from=version(stored), to=version(snap);
+        const upgrade=[1,2].includes(from) && [2,3].includes(to) && to>from;
         if(upgrade) {
-          if(!await confirmAction(t("升级本机档案到 v2？","Upgrade the saved archive to v2?"),
-            t("此次保存将替换旧的本机档案。插件 0.2 无法打开 v2 档案；若需回退，请先保留 v1 加密备份。以前导出的副本不变。",
-              "This save replaces the previous local archive. Plugin 0.2 cannot open a v2 archive. Keep a v1 encrypted backup first if you need to roll back. Earlier exports are unchanged."))) return;
+          const oldPlugin=to===3?"0.3":"0.2";
+          if(!await confirmAction(t(`升级本机档案到 v${to}？`,`Upgrade the saved archive to v${to}?`),
+            t(`此次保存将替换旧的本机档案。插件 ${oldPlugin} 无法打开 v${to} 档案；若需回退，请先保留 v${from} 加密备份。以前导出的副本不变。`,
+              `This save replaces the previous local archive. Plugin ${oldPlugin} cannot open a v${to} archive. Keep a v${from} encrypted backup first if you need to roll back. Earlier exports are unchanged.`))) return;
         } else if(!unlockedFromLocal && !await confirmAction(t("替换本机档案？","Replace the local archive?"),
           t("此前本机存档将被覆盖。请先在另一处保留其加密副本。","This replaces the previous local snapshot. Keep a separate encrypted copy of it first."))) return;
       }
@@ -467,7 +503,7 @@
     }
     kindField.value=x?.kind || "contact";
     el("entry-tags").value=x?.tags.join(", ") || "";
-    const canEnter=!x || x.hasOriginal;
+    const canEnter=!x || (x.hasOriginal && !x.hasContext);
     hide("entry-review-fields",!x?.review);
     el("entry-note").disabled=!x?.review;
     el("entry-note").value=x?.review?.note || "";
@@ -486,7 +522,7 @@
       const x=session.list().find(r=>r.id===id);
       if(!x || x.deletedAt) return;
       if(x.review) patch.review={status:x.review.status,note:value("entry-note")};
-      if(original && x.hasOriginal) patch.value=original;
+      if(original && x.hasOriginal && !x.hasContext) patch.value=original;
       session.update(id,patch); selected=id;
     } else {
       patch.value=original; selected=session.add(patch); page=0; recycle=false;
@@ -496,15 +532,101 @@
     el("editor").close(); updated();
     speak("记录已更新，尚未保存。","Record updated. Changes are not saved yet.");
   });
-  function syncConsent() {
-    const keep=el("handoff-keep-original").checked;
+  function validRange(text,start,end) {
+    if(!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+      start<0 || end<=start || end>text.length || text.length>contextLimit || utf8.encode(text).byteLength>contextLimit) return false;
+    // JS textarea offsets count UTF-16 units, not code points or bytes.
+    const split=i=>{const unit=text.charCodeAt(i);return unit>=0xDC00 && unit<=0xDFFF;};
+    return !split(start) && !split(end) && (/\S/u.test(text.slice(0,start)) || /\S/u.test(text.slice(end)));
+  }
+  function showContextStatus(key) {
+    const state=contextEditors.get(key), status=el(key+"-status");
+    const msg=state.status==="large"?t("输入超过 8 KiB（8192 字节），本次输入未接收。请粘贴更短的片段。","That edit exceeds 8 KiB (8192 bytes) and was not accepted. Paste a shorter passage."):
+      state.status==="unselected"?t("请先选中目标文字，再标记；前后至少保留一些其他原文。","Select the occurrence and mark it. Include some surrounding source text."):
+      state.status==="pinned"?t("已标记这一处。更改片段文字后须重新标记。","Occurrence marked. Changing the passage requires marking it again."):
+      state.status==="changed"?t("片段已更改，请重新标记目标位置。","Passage changed. Mark the occurrence again."):"";
+    status.textContent=msg;
+    status.dataset.state=state.status;
+  }
+  function clearContextEditor(key) {
+    const state=contextEditors.get(key);
+    state.accepted=""; state.range=null; state.status="";
+    const field=el(key+"-text"); field.value=""; field.setCustomValidity(""); showContextStatus(key);
+  }
+  function pinContext(key) {
+    const field=el(key+"-text"), state=contextEditors.get(key), text=field.value;
+    if(!validRange(text,field.selectionStart,field.selectionEnd)) {
+      state.range=null; state.status="unselected"; showContextStatus(key); field.focus(); return;
+    }
+    state.accepted=text; state.range=[field.selectionStart,field.selectionEnd];
+    state.status="pinned"; showContextStatus(key);
+  }
+  function getContext(key) {
+    const state=contextEditors.get(key), field=el(key+"-text"), text=field.value;
+    if(!state.range || state.accepted!==text || !validRange(text,...state.range)) {
+      state.range=null;
+      if(state.status!=="large") state.status="unselected";
+      showContextStatus(key); field.focus(); return null;
+    }
+    const [start,end]=state.range;
+    return {text,start,end};
+  }
+  for(const key of contextEditors.keys()) {
+    const field=el(key+"-text"), state=contextEditors.get(key);
+    field.addEventListener("input",()=>{
+      const current=field.value, wasPinned=!!state.range;
+      state.range=null;
+      if(current.length>contextLimit || utf8.encode(current).byteLength>contextLimit) {
+        // Reject the whole edit, never silently keep a prefix that looks complete.
+        field.value=state.accepted; state.status="large";
+      } else {
+        state.accepted=current; state.status=wasPinned?"changed":"";
+      }
+      showContextStatus(key);
+    });
+    el(key+"-pin").addEventListener("click",()=>{
+      if(!busy && session && !offscreen() && !lockQueued && !sealing && !field.disabled) pinContext(key);
+    });
+  }
+  function syncConsent(changed) {
+    const original=el("handoff-keep-original"), context=el("handoff-keep-context");
+    if(changed?.target===original && original.checked) context.checked=false;
+    if(changed?.target===context && context.checked) original.checked=false;
+    const keep=original.checked && !context.checked;
     const raw=el("handoff-value");
     if(!keep) raw.value="";
     raw.disabled=!keep; raw.required=keep;
     hide("handoff-original-wrap",!keep);
+    if(!context.checked) clearContextEditor("handoff-context");
+    el("handoff-context-text").disabled=!context.checked;
+    el("handoff-context-pin").disabled=!context.checked;
+    hide("handoff-context-wrap",!context.checked);
   }
   el("handoff-keep-original").addEventListener("change",syncConsent);
-  function resetIntake() { el("handoff-form").reset(); syncConsent(); }
+  el("handoff-keep-context").addEventListener("change",syncConsent);
+  function resetIntake() { el("handoff-form").reset(); clearContextEditor("handoff-context"); syncConsent(); }
+  function resetAttachment() { attachId=null; el("context-attach-form").reset(); clearContextEditor("context-attach"); }
+  function attachContext(id) {
+    const record=session.list().find(r=>r.id===id && r.review && !r.deletedAt);
+    if(!record) return false;
+    resetAttachment(); attachId=selected=id;
+    el("context-attach-dialog").showModal(); rememberBaseline(); return true;
+  }
+  form("context-attach-form",async ()=>{
+    const id=attachId, record=session.list().find(r=>r.id===id && r.review && !r.deletedAt);
+    if(!record || !getContext("context-attach")) return;
+    if(record.hasOriginal && !await confirmAction(
+      t("替换这条记录已保留的原文？","Replace the original retained for this finding?"),
+      t("新片段和所选文字将取代当前原文和已有片段。复核状态与笔记不变；只有明确保存才会更新本机档案。",
+        "The new excerpt and marked value replace the current original and any previously retained excerpt. Review status and notes stay unchanged. Save explicitly to update the local archive."))) return;
+    if(lockQueued || offscreen() || !el("context-attach-dialog").open || attachId!==id) return;
+    const context=getContext("context-attach");
+    if(!context) return;
+    session.update(id,{value:context.text.slice(context.start,context.end),context});
+    resetAttachment(); el("context-attach-dialog").close(); updated();
+    speak("已将原文片段加入此记录，请点击「保存到 Magpie」以便日后复核。",
+      "Excerpt attached. Choose Save in Magpie to keep it for a later review.");
+  });
   function handoff() {
     resetIntake();
     el("handoff-dialog").showModal();
@@ -512,9 +634,13 @@
   }
   click("handoff-open",async () => handoff());
   form("handoff-form",async f => {
+    const keepContext=el("handoff-keep-context").checked;
+    const context=keepContext ? getContext("handoff-context") : null;
+    if(keepContext && !context) return;
     selected=session.add({label:value("handoff-label"),kind:value("handoff-kind"),
       tags:[...new Set(value("handoff-tags").split(/[,，]/u).map(x=>x.trim()).filter(Boolean))],
-      value:el("handoff-keep-original").checked?value("handoff-value"):null,
+      value:context?context.text.slice(context.start,context.end):el("handoff-keep-original").checked?value("handoff-value"):null,
+      ...(context?{context}:{}),
       review:{status:"pending",note:value("handoff-note")}});
     resetIntake(); el("handoff-dialog").close();
     page=0; recycle=false; el("query").value=""; el("kind-filter").selectedIndex=0;
@@ -543,15 +669,23 @@
     } finally {sample.lock();}
   });
   form("reveal-form",async () => {
-    const id=selected, pass=value("reveal-pass"), epoch=++revealEpoch;
-    el("reveal-pass").value="";
-    const secret=await session.reveal(id,pass);
+    const id=selected, pass=value("reveal-pass"), mode=revealMode;
+    conceal(); const epoch=revealEpoch;
+    const secret=mode==="context" ? await session.revealContext(id,pass) : await session.reveal(id,pass);
     if (id!==selected || revealEpoch!==epoch || !el("reveal-dialog").open ||
       document.hidden || mag?.visible===false) return;
-    set("secret-output",secret); hide("secret-output",false);
-    clearTimeout(secretTimer);
-    secretTimer=setTimeout(() => { conceal(); el("reveal-dialog").close(); },15000);
-    speak("原文显示 15 秒，按 Esc 立即隐藏。","Original visible for 15 seconds. Press Escape to hide it now.");
+    if(mode==="context") {
+      const {text,start,end}=secret, out=el("context-output");
+      // No HTML, linkification, global replacement or offset inference. The mark
+      // is a single text node even for repeated, multiline and markup-like values.
+      out.replaceChildren(document.createTextNode(text.slice(0,start)),node("mark","",text.slice(start,end)),
+        document.createTextNode(text.slice(end)));
+      hide("context-source-hint",false); hide("context-output",false);
+      out.focus({preventScroll:true});
+    } else { set("secret-output",secret); hide("secret-output",false); }
+    hide("hide-protected-view",false);
+    speak("原文在复核期间保持显示。按 Esc、离开页面或锁定即可隐藏；隐藏不删除存档。",
+      "The original stays visible while you review it. Press Escape, leave the view or lock to hide it. Hiding does not delete the saved record.");
   });
   click("export",async () => {
     const snapshot=await session.export();
@@ -583,10 +717,13 @@
       const id=b.dataset.id, a=b.dataset.action;
       if(a==="select") { conceal(); selected=id; }
       if(a==="edit") editor(id);
-      if(["reveal","mark-reviewed","reopen","forget-original"].includes(a)) {
+      if(["reveal","view-context","attach-context","mark-reviewed","reopen","forget-original"].includes(a)) {
         const meta=session.list().find(x=>x.id===id && !x.deletedAt);
         if(!meta) return;
-        if(a==="reveal" && meta.hasOriginal) { conceal(); selected=id; el("reveal-dialog").showModal(); }
+        if((a==="reveal" && meta.hasOriginal && !meta.hasContext) || (a==="view-context" && meta.hasContext)) {
+          conceal(); revealMode=a==="view-context"?"context":"value"; selected=id; el("reveal-dialog").showModal();
+        }
+        if(a==="attach-context" && meta.review) attachContext(id);
         if(meta.review && ((a==="mark-reviewed" && meta.review.status==="pending") ||
           (a==="reopen" && meta.review.status==="reviewed"))) {
           const reviewed=a==="mark-reviewed";
@@ -597,8 +734,8 @@
         }
         if(a==="forget-original" && meta.review && meta.hasOriginal &&
           await confirmAction(t("移除此条记录的原文？","Forget the original for this finding?"),
-            t("此操作仅从当前工作区移除原文；复核记录和备注将保留。请明确保存才能更新本机档案。旧备份仍可能包含原文，Magpie 自身的记录不会改变。",
-              "This removes the original from this workspace, keeping the finding and review note. Save to update the local archive. Earlier copies may still contain it. Magpie’s own records are unchanged.")) && !lockQueued && !offscreen()) {
+            t("此操作从当前工作区移除原值及其原文片段；复核记录和备注将保留。请明确保存才能更新本机档案。旧备份仍可能包含原文，Magpie 自身的记录不会改变。",
+              "This removes both the original value and any excerpt from this workspace, keeping the finding and review note. Save to update the local archive. Earlier copies may still contain it. Magpie’s own records are unchanged.")) && !lockQueued && !offscreen()) {
           conceal(); session.forgetOriginal(id); updated();
           speak("已从工作区移除原文，尚未保存。","Original removed from the workspace. Changes are not saved yet.");
         }
@@ -636,6 +773,7 @@
     if(control.dataset.close==="export-dialog") clearExport();
     if(control.dataset.close==="editor") el("edit-form").reset();
     if(control.dataset.close==="handoff-dialog") resetIntake();
+    if(control.dataset.close==="context-attach-dialog") resetAttachment();
     if(control.dataset.close==="verify-dialog") clearVerify();
     if(control.dataset.close==="rotate-dialog") el("rotate-form").reset();
     el(control.dataset.close)?.close();
@@ -650,6 +788,7 @@
     el("editor").addEventListener(event,()=>el("edit-form").reset());
     el("rotate-dialog").addEventListener(event,()=>el("rotate-form").reset());
     el("handoff-dialog").addEventListener(event,resetIntake);
+    el("context-attach-dialog").addEventListener(event,resetAttachment);
     el("verify-dialog").addEventListener(event,clearVerify);
   }
   const visibility=()=>{
@@ -658,6 +797,11 @@
   };
   mag?.onVisibility?.(visibility);
   document.addEventListener("visibilitychange",visibility);
+  // Switching focus to another window (or back to the host) need not set
+  // document.hidden. Close the reader and invalidate in-flight re-auth too.
+  window.addEventListener("blur",()=>{
+    if(el("reveal-dialog").open) {conceal(); el("reveal-dialog").close();}
+  });
   window.addEventListener("pagehide",()=>{conceal();requestLock();});
   for(const event of ["pointerdown","keydown","wheel","input"]) document.addEventListener(event,idle,{passive:true});
   for(const id of ["import-text","verify-text"]) el(id).maxLength=window.VaultCrypto?.limits.envelopeChars || 6291456;

@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [Security and data handling](SECURITY.md)
 
-A **personal masking-review casebook** in the local WebUI of stock Magpie. Use it when you need to revisit a particular finding: what to check, whether you have reviewed it, and, **only if necessary**, one original to compare. Nothing is collected just because Magpie masked it. The plugin declares zero host data-read permissions and does not change masking rules.
+**A local archive for selected passages from before masking.** The value alone may not tell you who it referred to or which of two identical occurrences was important. Keep only the passage needed for your review, mark the exact occurrence and reopen it later with your passphrase. If the live Magpie view answers your question, you don't have to save anything.
 
 ## Install and open
 
@@ -15,24 +15,34 @@ magpie plugin list
 
 Open **Plugins → Privacy Vault** in the authenticated **local** Magpie WebUI (for example, on `127.0.0.1`). The page needs a supported local hostname and Web Crypto. A public/reverse-proxy URL is not supported. Opening the HTML file alone does not give it access to Magpie’s plugin options.
 
-## First review: leave the original out
+## 1. Find the original in stock Magpie
 
-1. Choose **Create a vault** and set a unique passphrase of 12–256 characters. There is no passphrase reset.
-2. Choose **Record a finding**. For a fictional example, name it “Shared export”; in **Finding note**, write “Check whether the sample ID belongs in the shared export.” A note can be up to 600 characters. Use descriptions, not copies of the sensitive value: **Keep an original** only controls the separate original field.
-3. Leave **Keep an original** off and choose **Add to casebook**. The entry is now **Pending review**. **Save in Magpie** and wait for confirmation to keep it after restart.
-4. Come back to **Pending review** and open the case. Edit the note to record what you decided, then choose **Mark reviewed**. Choose **Reopen** if it needs another look. Save again. These statuses describe your work; they do not certify what Magpie detected, change its mask, or record a tamper-proof timeline.
+Open **Insights → Masking**, select the request, then use **Request content → Original** or **Side by side**. Select a value under **How it was masked** to highlight its occurrences. In the comparison, use the **original side**, not the vendor's masked text. Selecting ordinary text from the passage and copying it carries its surroundings; the native value menu's **Copy** copies just that one value. **Never mask** changes future policy and is not part of this workflow.
 
-**Other records** is for ordinary vault entries, including those from 0.2.0. Selecting one never classifies it as a masking finding. Use **Add ordinary record** if you want a conventional entry with a required original rather than a review case.
+The native view reconstructs what Magpie still has in memory. It may have the recent text, just a few lines, or no original at all. The on-disk masking record retains limited metadata, not a recoverable copy of the request body or its originals after restart. This is not a raw, byte-for-byte request dump. The standalone plugin has no documented link into a particular native finding or feed that exports it to the casebook. [Official masking guide](https://usemagpie.ai/docs/zh/masking)
 
-## When you genuinely need an original
+## 2. Save the passage and one occurrence
 
-The casebook cannot retrieve originals from Magpie. If the native **Insights → Masking** view still offers **Copy** for the selected highlighted value, you can copy that **one** value yourself. Do not choose **Never mask**: that changes future masking. In **Record a finding**, explicitly enable **Keep an original** and paste normally; then add the case and save. Source information is supplied by you, not verified by Magpie. If there is nothing to copy, you can still create the note.
+1. Create or unlock the vault. A new vault requires a unique 12–256-character passphrase; there is no reset. Choose **Record a finding**, give the case a non-sensitive label, and enable **Keep a source excerpt**.
+2. Paste only the necessary text in **Short passage from the original**. The **whole passage including the selection** must fit in **8,192 UTF-8 bytes**, not 8,192 characters. It needs some non-whitespace text outside the selection. Context on just one side is fine.
+3. Highlight the target in the field with the pointer or Shift + arrow keys, then choose **Mark selection**. For example, in `Sample ID 42 replaced ID 42.`, select the **second** `42`. That exact position, not the first matching string, is what the vault will remember. Check the occurrence before committing. Editing the passage invalidates the mark; select and mark it again.
+4. **Add to casebook** places the case under **Pending review**, in the current workspace only. **Save in Magpie** and wait for confirmation. If the save would upgrade an existing archive, review the format warning before confirming.
 
-* **See it later:** select the record and verify your passphrase to reveal this one original for up to 15 seconds. Leaving the page or pressing Escape conceals it sooner. Selecting a record alone does not reveal it.
-* **Keep the note, not the value:** choose **Forget original**, confirm, then **Save in Magpie**. The note and review state remain. The action removes the separate original only from the current copy; it does not scrub text you typed into the note, older backups, the clipboard or the original source. If the save is unconfirmed, the previous profile may still contain it.
-* **Remove the whole entry:** the recycle bin keeps the complete record until you permanently delete it and save. Restoring a trashed case restores the data it held when trashed. Moving to trash is not the same as forgetting an original.
+**After a restart:** open **Plugins → Privacy Vault**, unlock the saved vault, find the same case by label or tag, and choose **View in context**. Verify your passphrase to see the saved passage with your exact match highlighted. There is **no short countdown while you review**. Hide it yourself or press Escape; switching away or locking (including the five-minute idle lock) also conceals it. Hiding is not deletion: the encrypted passage and original have no scheduled expiry and remain available in the saved profile until removed. The case list and search are not a plaintext preview. Nothing here can reconstruct surrounding words that you never saved.
 
-This is not a password manager, bulk archive, shared incident queue or compliance log. The page does not access traffic, masking history, mappings or the OS clipboard, or make direct network requests. The OS or a clipboard manager can retain a value you copied.
+## Choose how much to keep
+
+| What you need | What the case can show later |
+| --- | --- |
+| The sentence and the exact occurrence | Choose **Keep a source excerpt**. Be selective: unrelated people, tokens and identifiers in that passage would also be retained and revealed. |
+| Only the value | Choose **Keep just the original value**. Choose **Verify to reveal value** to see the value, not a passage. Legacy value-only cases do not acquire context on upgrade. |
+| Only a reminder or decision | Leave both retention choices off. Use the finding note (up to 600 characters) and **Pending review / Reviewed**; there is no original to reveal. Do not paste sensitive text into labels, tags or notes. |
+
+On an existing review case, **Attach a source excerpt** lets you supply a passage later. Replacing a retained value or excerpt requires confirmation; the case identity, note and review state remain unchanged. Save again to keep the change. This is not retrieval from Magpie. **Other records** remain ordinary records: they do not acquire a review state or a source just because you upgraded.
+
+Edit the note to record a decision, then **Mark reviewed**; choose **Reopen** to revisit it. The status is yours, not a host assertion or a masking policy change. **Forget original** removes the associated excerpt **and** its selected value together from the current case; it keeps the note and state. Confirm and **save again** to update the profile. It does not scan other fields, revoke older exports, erase the clipboard or edit Magpie’s own data. Trash retains the complete record, including any excerpt, until permanent deletion and save.
+
+The page does not read Magpie's request history, value mappings or the OS clipboard. The text you provide is self-declared, not proof of what Magpie masked. A clipboard manager or other application may retain what you copied.
 
 ## What survives?
 
@@ -51,15 +61,16 @@ The host profile is for small, selected collections: the conservative **56 KiB l
 
 Use one editing window at a time. If the saved profile has changed elsewhere, export your work, reopen the latest copy and reconcile manually. A timeout or missing acknowledgement means **unknown outcome**, not “nothing was written”: keep an encrypted backup and check what the profile contains before retrying. Magpie does not provide an atomic compare-and-set across windows. Uninstalling the plugin or resetting its options can erase the saved profile.
 
-## Upgrading from 0.2.0
+## Upgrade and format compatibility
 
-**Before upgrading:** export your 0.2.0 vault, verify it, and keep that file separately. Keep the same plugin installation path/spec; do not remove the old installation first. Opening an existing v1 archive does not classify or rewrite it. Its original values remain as **Other records** with no inferred source or review state. When a save would replace a v1 profile with v2, the plugin asks for confirmation; cancelling leaves the saved profile alone.
+Before updating from 0.2 or 0.3, **export and verify an independent backup**, keep it separately, and keep the same plugin install path/spec. Do not uninstall first. 0.4 opens both v1 and v2; merely viewing them does not rewrite them. Existing originals and review states stay as recorded, with no inferred context or source.
 
-| Contents of a new snapshot or export | Format | Can 0.2.0 open it? |
+| Contents of the current snapshot, including trash | Format | Readers |
 | --- | --- | --- |
-| Empty or contains only ordinary records | v1 | Yes |
-| Contains at least one review case, even in trash or without an original | v2 | **No** |
+| Empty or ordinary records only | v1 | 0.2, 0.3, 0.4 |
+| At least one review case, but no retained excerpt | v2 | 0.3, 0.4 |
+| Any retained source excerpt | v3 | **0.4; older versions cannot open it** |
 
-Opening a pre-upgrade backup in 0.2.0 restores only what that backup contained. It does not transfer later reviews. Forgetting a case’s original does **not** turn it into an ordinary record.
+The version follows the contents of each new snapshot, not when the vault was created. Forgetting the last excerpt returns the next export to v2 if review cases remain. Older copies are independent; a pre-upgrade backup cannot contain subsequent work.
 
 For host trust, encryption parameters, originals in page memory and private vulnerability reporting, read the [security model](SECURITY.md).

@@ -1,5 +1,14 @@
 # Change log
 
+## Standalone plugin 0.4.0 · Original context
+
+**Scope:** manually supplied context only. No automatic retention for preset categories or all hits, no host data-read permissions, and no retroactive import.
+
+- Keep an owner-selected passage and one explicitly marked occurrence, even if identical text occurs twice. Store up to 8 KiB UTF-8 for the target and its surroundings together. No request history or clipboard monitoring.
+- After a confirmed save and host restart, find the case and use **View in context** with its passphrase to see the same excerpt and highlighted occurrence. The active view has no short reveal timer; explicit concealment, Escape, leaving or locking hides it, not deletes it. Saved evidence has no scheduled expiry.
+- Notes and value-only entries remain distinct from saved context. Adding or replacing a passage requires user-supplied text; replacing existing evidence requires confirmation. Forgetting the original drops its excerpt as well and keeps the note and state. Earlier backups remain independent.
+- Preserve v1/v2 readers; emit v3 only when a stored excerpt exists, including in trash. 0.3 and earlier cannot read v3. Verify a separate compatible backup before upgrading and keep the original installation path.
+
 ## Standalone plugin 0.3.0 · Masking casebook
 
 - Record an individual masking finding with a title, optional review note and **no original by default**. If a particular comparison needs it, explicitly opt in to retain one original. Entries are supplied by the operator, not imported from a host detection stream.

@@ -183,3 +183,44 @@ dialog::backdrop{background:#0d211cca;backdrop-filter:blur(3px)}.dialog-shell{pa
 .dialog-shell{padding:14px}.work-hero h1{font-size:34px}.section-heading h2{font-size:18px}}
 @media(forced-colors:active){.case-badge,.handoff-badge,.retain-toggle input:checked{border:1px solid CanvasText}}
 
+
+/* Source reader: visually separate the passage from notes and action chrome.
+   The excerpt nodes are created only after the owner's explicit reveal. */
+#handoff-keep-context{appearance:auto;width:17px;height:17px;min-height:17px;padding:0;margin:0;accent-color:var(--green);flex:none}
+.source-choice{border-color:var(--strong-line);background:var(--paper)}
+.source-choice:has(#handoff-keep-context:checked){border-color:var(--green);box-shadow:inset 3px 0 0 var(--green)}
+#handoff-context-wrap{padding-top:12px;margin-top:10px;border-top:1px solid var(--line)}
+#context-attach-dialog,#handoff-dialog,#reveal-dialog{width:min(570px,calc(100% - 24px));overscroll-behavior:contain}
+#context-attach-dialog .dialog-head{margin-bottom:5px}
+#context-attach-dialog .stack,#handoff-dialog .stack{row-gap:12px}
+.excerpt-editor{display:grid;gap:7px;min-width:0}
+.excerpt-editor textarea{line-height:1.6;font-family:var(--sans);min-height:6em;white-space:pre-wrap;overflow-wrap:anywhere}
+.excerpt-editor textarea::selection{background:#bde6cf;color:#122e20}
+.excerpt-editor>.hint,.pin-strip>.hint,.pin-strip .hint{margin:0;line-height:1.48;color:var(--sub)}
+.pin-strip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:7px 12px;border-top:1px solid var(--line);padding:10px 0 0;margin-top:2px}
+.pin-strip strong{font-size:13px;line-height:1.45;color:var(--ink)}
+.pin-strip .pin-button{color:var(--green);border-color:var(--strong-line);align-self:center;min-height:40px}
+.pin-strip .pin-button .ic{width:15px;height:15px}
+.pin-strip .selection-status{grid-column:1/-1;color:var(--mint-ink);background:var(--mint);border-radius:5px;padding:6px 9px;font:600 12px/1.55 var(--sans);overflow-wrap:anywhere}
+.selection-status:empty{display:none}
+.context-source-note{margin:15px 0 0;border:1px solid var(--strong-line);border-bottom:0;border-radius:10px 10px 0 0;padding:11px 14px 9px;background:var(--mint);color:var(--mint-ink)}
+.context-source-note .eyebrow{color:inherit;letter-spacing:.09em}.context-source-note p{margin-top:3px;font:500 12px/1.55 var(--sans)}
+#context-output{margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;max-height:min(44dvh,24rem);overflow:auto;overscroll-behavior:contain;padding:17px 16px 21px;background:var(--paper);color:var(--ink);border:1px solid var(--strong-line);border-radius:0 0 10px 10px;font:450 15px/1.75 var(--sans);user-select:text;unicode-bidi:plaintext}
+#context-output mark{font-weight:700;color:#163a28;background:#c9efd5;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.19em;text-decoration-color:#297449;border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+#detail [data-action=view-context]{color:var(--on);background:var(--green);border-color:var(--green)}
+#detail [data-action=view-context]:hover{background:var(--deep)}
+#detail [data-action=attach-context]{color:var(--green);background:var(--mint);border-color:var(--strong-line)}
+#detail:has([data-action=view-context]) [data-action=mark-reviewed]{background:var(--paper);color:var(--green);border-color:var(--strong-line)}
+#detail .source-state{padding:10px 12px;margin-block:5px;border:1px solid var(--strong-line);border-radius:8px;background:var(--muted-paper)}
+@media(max-width:460px){
+  #handoff-dialog,#context-attach-dialog,#reveal-dialog{width:calc(100% - 16px);max-height:calc(100dvh - 16px)}
+  .pin-strip{grid-template-columns:minmax(0,1fr)}.pin-strip .pin-button{justify-self:start}
+  .retention-choice{padding:9px 10px}.excerpt-editor textarea{font-size:16px}
+  #handoff-dialog .dialog-actions,#context-attach-dialog .dialog-actions{flex-wrap:wrap}
+  #context-output{padding:12px;line-height:1.7}
+}
+@media(forced-colors:active){#context-output mark{color:HighlightText;background:Highlight;text-decoration-color:HighlightText}.source-choice:has(#handoff-keep-context:checked){outline:1px solid Highlight}}
+
+.protected-actions{display:flex;justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px;margin-top:10px}
+#hide-protected-view{min-height:42px;color:var(--green);border-color:var(--strong-line)}
+#reveal-dialog:not(:has(#context-output:not([hidden]),#secret-output:not([hidden]))) .protected-actions{display:none}
