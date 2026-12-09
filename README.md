@@ -10,6 +10,10 @@ This independent project extends [Magpie](https://github.com/yetone/magpie)’s 
 
 **Install:** rebuild Magpie from source with the patch below. **Open:** Insights → Masking → Vault. **Marketplace:** not listed; see [what would be required for a Community listing](MARKETPLACE.md).
 
+## Optional: report inspector page
+
+The **standalone, read-only companion** compares aggregate Vault Doctor reports you explicitly paste. It works in Magpie's Plugins sidebar but doesn't install the full vault, read an archive, reveal originals, or send reports anywhere. See [what the page does and how to install it](companion/README.md).
+
 ## Try it
 
 Open a separate POSIX shell in this repository. You need Git and the Go toolchain in upstream `go.mod`. These commands build the headless binary (which includes the WebUI), then start a disposable demo profile rather than using your normal Magpie archive:

@@ -1,0 +1,9 @@
+{
+  "package": "magpie-vault-inspector",
+  "name": "Vault Report Inspector",
+  "kind": "page",
+  "summary": {
+    "en": "Inspect or compare explicitly pasted aggregate Vault Doctor reports locally. No archive access, original values, network requests, or storage.",
+    "zh": "在本地查看或比对手动粘贴的 Vault Doctor 汇总报告。不读取档案或原文，不联网、不保存。"
+  }
+}

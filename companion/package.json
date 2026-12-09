@@ -1,0 +1,17 @@
+{
+  "name": "magpie-vault-inspector",
+  "version": "0.1.0",
+  "description": "A permission-free Magpie page for inspecting and comparing aggregate Privacy Vault doctor reports.",
+  "license": "MIT",
+  "keywords": ["magpie-plugin", "magpie", "privacy", "diagnostics"],
+  "files": ["page", "README.md", "LICENSE"],
+  "magpie": {
+    "page": {
+      "title": "Vault inspector",
+      "titles": { "zh": "档案诊断台", "zh-CN": "档案诊断台" },
+      "file": "page/index.html",
+      "icon": "page/icon.svg"
+    },
+    "permissions": []
+  }
+}

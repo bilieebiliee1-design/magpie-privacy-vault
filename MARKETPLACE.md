@@ -1,27 +1,22 @@
-# Magpie marketplace compatibility
+# Magpie Marketplace paths
 
-[中文](#社区收录与兼容性)
+[中文](#两条路线)
 
-**Status: source patch only; no Marketplace listing or Community badge.** Applying the patch and rebuilding Magpie is the only supported installation path for the full vault. The patch changes Magpie's built-in masking, storage, and trusted UI. A stock Magpie binary cannot load those changes from a plugin package.
-
-| Route | What Magpie checks | Status for Privacy Vault |
+| Distribution | What it installs | Current status |
 | --- | --- | --- |
-| Discover → Unofficial · GitHub | A discoverable GitHub topic and an installable package entry point | The full vault is not a standalone package. A topic alone won't list it. |
-| Community marketplace entry | The [community registry](https://github.com/magpie-community/plugins/blob/main/README.md#the-market); externally maintained packages must already be on npm | No listing has been submitted. A Community badge is controlled by the registry, not by this repository. |
+| [The full Privacy Vault](README.md#try-it) | Native masking archive, with one-at-a-time reveal inside the host | Source patch. Native integration asked upstream in [yetone/magpie #9545](https://github.com/yetone/magpie/issues/9545), not accepted or listed. |
+| [Vault Inspector](companion/README.md) | A standalone, permission-free report viewer and comparison page | Direct installation from this repository is separate from Marketplace discovery. No Community badge. |
 
-The [plugin runtime](https://github.com/yetone/magpie/blob/main/docs/subsystems/plugin-runtime.md) limits what third-party pages can read. It does not expose the host's original-value or archive administration interfaces. This project won't rely on bypassing that boundary.
+The [Magpie plugin runtime](https://github.com/yetone/magpie/blob/main/docs/subsystems/plugin-runtime.md) does not grant third-party pages access to original values or the archive administration API. The inspector accepts only explicitly supplied diagnostic aggregates. It has no archive, provider, service, or network permissions.
 
-[Magpie Chat](https://github.com/Magiczerowxy/magpie-chat#install) is a useful example for putting the install path and UI entry first. [LayerFS](https://github.com/magpie-community/plugins/tree/main/packages/layerfs) is a useful example for documenting what runs locally and what it can access. Their installation instructions don't apply to the vault.
+**Unofficial GitHub discovery:** Magpie looks for a public repository's `magpie-plugin` topic and an installable root manifest. This repository's root manifest installs **the inspector only**. Unofficial discovery is not review or a Community endorsement.
 
-## Community-ready paths
+**Community listing:** The [registry rules](https://github.com/magpie-community/plugins/blob/main/README.md#the-market) call for a pull request. An external package must be published to npm first; submitting the package source inside the community repository is a separate maintainer-reviewed route. The [entry example](marketplace-companion/registry-entry.example.json) is a draft, not a claim that the package is published or listed.
 
-1. For the **full vault**, ask Magpie maintainers whether they are open to native integration. Keep original reveal, archive writes, and passphrase entry in the trusted host UI.
-2. A **separate companion page** could show only aggregate information through a host-approved API (or an explicit user-provided aggregate report). It would not read originals, keys, files, or archive databases. Verify that the companion works on stock Magpie before publishing it to npm and submitting it for registry review. A companion listing would not install the full vault.
+## 两条路线
 
-## 社区收录与兼容性
+- **完整档案库：** 目前仍是内置脱敏的源码补丁。[上游集成询问 #9545](https://github.com/yetone/magpie/issues/9545) 已提交，不代表维护者已同意。原文、口令和档案写入都留在宿主可信界面。
+- **档案诊断台：** [独立配套页](companion/README.md)只处理手动粘贴的汇总报告，没有权限读取原文或档案。仓库根目录的插件清单仅用于这个配套页。GitHub 的 `magpie-plugin` 主题至多让它进入「非官方发现」；不等于社区审核。
+- **社区市场：** 要向[社区目录](https://github.com/magpie-community/plugins/blob/main/README.md#the-market)提 PR。仓库外的包需先上 npm；也可以把源码作为社区仓库内的包提交审核。两条都是候选，不保证收录或标识。[目录条目样例](marketplace-companion/registry-entry.example.json)没有正式提交。
 
-**当前只发布了源码补丁，没有上架，也没有「社区」标识。** 完整档案库修改的是 Magpie 的内置脱敏、数据库和受信界面；官方发行版不能通过 `magpie plugin add` 直接安装这份补丁。
-
-- **非官方发现和社区收录是两条路。** GitHub 的 `magpie-plugin` 标签只帮助可安装的插件进入非官方发现，不能换到社区标识。正式收录以[社区目录规则](https://github.com/magpie-community/plugins/blob/main/README.md#the-market)为准；独立维护的包要先发布到 npm，再提交目录条目由维护者审核。
-- **完整档案库走上游集成路线。** 首先问 Magpie 维护者是否愿意接纳内置能力；原文查看、写入和口令输入仍留在受信界面。普通页面插件[没有读取原文或调用档案管理接口的权限](https://github.com/yetone/magpie/blob/main/docs/subsystems/plugin-runtime.md)。
-- **独立插件是另一个产品。** 若做社区配套页，只展示经宿主批准的汇总数据，或让用户显式导入汇总报告；先验证它能在官方 Magpie 中安装运行，再申请收录。配套页上架不等于完整档案库上架。
+[准备社区目录 PR：规则及分发选项](marketplace-companion/SUBMISSION.md)
