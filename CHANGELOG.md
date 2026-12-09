@@ -1,5 +1,13 @@
 # Change log
 
+## Standalone plugin 0.2.0
+
+- Guided, single-record paste from the native Masking view.
+- Encrypt records and unfinished record forms on lock, host-page switch or inactivity. Restore only in the same page session.
+- Verify an encrypted backup without opening or replacing the active archive; wrong-passphrase retry keeps the provided input.
+- Recheck stale profile saves, preserve unrelated options, and refuse ambiguous writes without silently retrying.
+- Keep the v1 durable archive format and explicit-save behavior.
+
 ## Standalone plugin 0.1.0
 
 - Install into an unmodified local Magpie WebUI, with no declared host reads.

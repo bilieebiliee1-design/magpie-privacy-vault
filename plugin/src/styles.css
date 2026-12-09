@@ -74,3 +74,31 @@ dialog::backdrop{background:#0d211cca;backdrop-filter:blur(3px)}.dialog-shell{pa
 #detail .detail-head{display:flex;flex-direction:column;align-items:flex-start;gap:7px}#detail .detail-head h2{font:650 20px/1.28 var(--sans);letter-spacing:-.025em;overflow-wrap:anywhere}:lang(zh) #detail .detail-head h2{letter-spacing:0}#detail .stack{gap:5px}#detail .stack .actions{margin-top:5px}#detail .actions [data-action=reveal]{color:var(--green);border-color:var(--strong-line)}
 @media(max-width:720px){.record{grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:10px 13px}.record .badge{grid-column:2;grid-row:1/3;justify-self:end}.record-meta{grid-column:1;grid-row:2;justify-self:start;text-align:start}.record-name{grid-column:1;grid-row:1}}
 .dialog-feedback:not(:empty){margin-top:13px;padding:9px 11px;border-inline-start:3px solid var(--green);background:var(--mint);color:var(--mint-ink);border-radius:3px}
+
+/* Explicit single-item transfer. Pure presentation: never requests clipboard access. */
+.handoff-card{background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 16px}
+.handoff-card-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:13px;padding:15px 17px 13px}
+.handoff-badge{display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);border-radius:12px;background:var(--mint);color:var(--mint-ink)}
+.handoff-card-content h2{font:680 18px/1.25 var(--sans);letter-spacing:-.03em;margin:3px 0}
+.handoff-card-content>p:not(.eyebrow),.handoff-guide p{font-size:13px;line-height:1.45;color:var(--sub)}
+.handoff-guide{border-top:1px solid var(--line);background:var(--muted-paper)}
+.handoff-guide>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-size:12px;font-weight:620;min-height:35px;padding:7px 17px;color:var(--sub)}
+.handoff-guide>summary::-webkit-details-marker{display:none}
+.handoff-guide>summary .ic{width:14px;height:14px}
+.handoff-guide>summary .ic:last-child{margin-left:auto;transition:transform .15s}
+.handoff-guide[open]>summary .ic:last-child{transform:rotate(90deg)}
+.handoff-guide>summary:focus-visible{outline-offset:-4px}
+.handoff-steps{counter-reset:handoff;list-style:none;margin:0;padding:4px 17px 16px;display:grid;gap:10px}
+.handoff-steps>li{counter-increment:handoff;display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start;gap:10px}
+.handoff-steps>li:before{content:counter(handoff,decimal-leading-zero);font:620 11px/22px var(--mono);text-align:center;border-radius:6px;border:1px solid var(--line);background:var(--paper);color:var(--mint-ink)}
+.handoff-steps strong{display:block;font-size:13px}.handoff-steps p{margin-top:1px}
+.handoff-paste-tip{margin-top:-5px}.handoff-next{display:flex;align-items:flex-start;gap:8px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--muted-paper);font-size:12px;color:var(--sub)}.handoff-next .ic{margin-top:1px;width:14px;height:14px}
+@media(max-width:560px){.handoff-card-top{grid-template-columns:30px minmax(0,1fr);gap:8px 10px;padding:12px}.handoff-badge{width:30px;height:30px}.handoff-card-top #handoff-open{grid-column:2;justify-self:start}.handoff-guide>summary{padding:8px 12px}.handoff-steps{padding:3px 12px 12px}.handoff-card-content h2{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.handoff-guide>summary .ic:last-child{transition:none}}
+
+/* Distinguish a volatile recovery draft from the profile's durable snapshot. */
+.draft-panel{padding:17px;border:1px solid var(--strong-line);border-radius:12px;background:var(--mint);margin:0 0 12px;color:var(--ink)}
+.draft-intro{display:flex;gap:12px;align-items:flex-start}.draft-intro .tile-icon{flex:none}.draft-intro h2{font:680 18px/1.25 var(--sans);margin:3px 0 4px}.draft-intro p:not(.eyebrow),.draft-warning,.verify-result{font-size:13px;line-height:1.45}
+.draft-controls{margin:12px 0 8px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.draft-controls .field{flex:1 1 200px}.draft-controls button{flex:0 1 auto}
+.draft-warning{color:var(--sub)}.verify-result:empty{display:none}.verify-result:not(:empty){margin-top:10px;padding:12px;border:1px solid var(--strong-line);border-radius:8px;background:var(--muted-paper);overflow-wrap:anywhere}
+@media(max-width:445px){.draft-panel{padding:12px}.draft-controls .field{flex-basis:100%}}

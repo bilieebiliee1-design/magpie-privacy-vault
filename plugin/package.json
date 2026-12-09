@@ -1,6 +1,6 @@
 {
   "name": "magpie-privacy-vault",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A standalone, local encrypted notebook for records you choose to add in Magpie.",
   "license": "MIT",
   "keywords": [
@@ -12,6 +12,7 @@
   "files": [
     "page/index.html",
     "page/controller.js",
+    "page/profile-store.js",
     "page/vault-crypto.js",
     "page/icon.svg",
     "README.md",
@@ -41,7 +42,8 @@
         "zh-TW": "隱私檔案庫"
       },
       "file": "page/index.html",
-      "icon": "page/icon.svg"
+      "icon": "page/icon.svg",
+      "keepAlive": true
     },
     "permissions": []
   }

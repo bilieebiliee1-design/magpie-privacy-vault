@@ -6,7 +6,7 @@ const css = await read("src/styles.css");
 for (const [marker,content] of [
   ["/*__STYLES__*/",css],
   ["<script>/*__CORE__*/</script>",'<script src="vault-crypto.js"></script>'],
-  ["<script>/*__APP__*/</script>",'<script src="controller.js"></script>'],
+  ["<script>/*__APP__*/</script>",'<script src="profile-store.js"></script>\n<script src="controller.js"></script>'],
 ]) {
   if (page.split(marker).length !== 2) throw Error(`Missing or duplicate marker: ${marker}`);
   page = page.replace(marker, () => content);

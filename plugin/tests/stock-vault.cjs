@@ -90,7 +90,13 @@ const meta=await withStock(path.resolve(process.argv[2]||path.join(__dirname,'..
  const altered=JSON.parse(copy);altered.ct=(altered.ct[0]==='A'?'B':'A')+altered.ct.slice(1);
  await importCopy(JSON.stringify(altered),pass,'text',false);
  await importCopy(copy,wrong,'text',false);await importCopy(copy,pass);await select();await show(pass);
- await l('lock').click();await visible('workspace',false);await importCopy(copy,pass,'file');await select();await show(pass);
+ // A portable archive, even an unmodified one, has not been saved in this
+ // profile. Lock now protects it as a volatile draft. To test an independent
+ // file import, explicitly discard that draft; never overwrite it implicitly.
+ await l('lock').click();await visible('draft-panel');
+ await l('draft-discard').click();await visible('confirm-dialog');
+ await l('confirm-yes').click();await visible('draft-panel',false);
+ await importCopy(copy,pass,'file');await select();await show(pass);
  output.push('restart unmodified Magpie then unlock, wrong pass/tamper rejected, portable text and explicit file import');
 });
 console.log(JSON.stringify({...meta,success:output},null,2));

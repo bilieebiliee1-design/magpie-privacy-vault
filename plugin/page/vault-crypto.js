@@ -12,13 +12,20 @@
   const limits = Object.freeze({
     envelopeChars: 6291456, plainBytes: 4194304, records: 2000,
     labelChars: 120, kindChars: 40, tags: 12, tagChars: 40, valueBytes: 16384,
-    minPassChars: 12, maxPassChars: 256,
+    minPassChars: 12, maxPassChars: 256, scratchBytes: 128*1024,
   });
   const FORMAT = "magpie-privacy-vault";
   const ITER = 600000;
   const fixed = Object.freeze({format:FORMAT, version:1, kdf:"PBKDF2-SHA256", iterations:ITER, cipher:"AES-256-GCM"});
   const snapshotAAD = enc.encode("Magpie Privacy Vault | snapshot | " + JSON.stringify(fixed));
   const reauthAAD = enc.encode("Magpie Privacy Vault | ephemeral reauthentication | v1");
+  // Only the UI holds these envelopes, in volatile page memory. The prefix
+  // identifies the type/version and the separate AAD prevents substituting
+  // an archive or reauthentication payload encrypted by this same key.
+  const scratchPrefix="mpv-scratch:1:";
+  const scratchAAD=enc.encode("Magpie Privacy Vault | transient form draft | "+scratchPrefix);
+  const scratchChars=scratchPrefix.length+16+1+4*Math.ceil((limits.scratchBytes+16)/3);
+  const scratchUTF8=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true});
   const E = (code) => { const error = new Error(code); error.code=code; throw error; };
   const good = (v, code="INVALID_INPUT") => { if(!v) E(code); };
   const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
@@ -168,6 +175,32 @@
         await authenticate(pwd,e);
         available();liveEpoch(e);if(rows.get(i)!==r) E("CHANGED");
         return r.value;
+      },
+      async sealScratch(text) {
+        available();const e=epoch;
+        good(typeof text==="string","INVALID_INPUT");
+        good(text.length<=limits.scratchBytes,"ARCHIVE_LIMIT");
+        good(cleanUnicode(text),"INVALID_INPUT");
+        const plain=enc.encode(text);
+        try {
+          good(plain.length<=limits.scratchBytes,"ARCHIVE_LIMIT");
+          const iv=random(12);
+          const cipher=await web.subtle.encrypt(aead(iv,scratchAAD),key,plain);
+          available();liveEpoch(e);
+          return scratchPrefix+b64(iv)+":"+b64(new Uint8Array(cipher));
+        } finally { plain.fill(0); }
+      },
+      async openScratch(envelope) {
+        available();const e=epoch;
+        good(typeof envelope==="string" && envelope.length<=scratchChars,"ARCHIVE_LIMIT");
+        good(envelope.startsWith(scratchPrefix) && envelope[scratchPrefix.length+16]===":","ARCHIVE_FORMAT");
+        const iv=unb64(envelope.slice(scratchPrefix.length,scratchPrefix.length+16),12,12);
+        const cipher=unb64(envelope.slice(scratchPrefix.length+17),16,limits.scratchBytes+16);
+        let plain;
+        try {plain=new Uint8Array(await web.subtle.decrypt(aead(iv,scratchAAD),key,cipher));}
+        catch {available();liveEpoch(e);E("AUTH_FAILED");}
+        try {available();liveEpoch(e);return scratchUTF8.decode(plain);}
+        finally {plain.fill(0);}
       },
       async export() {
         available();const e=epoch,v=rev,iv=random(12),saltText=b64(salt);

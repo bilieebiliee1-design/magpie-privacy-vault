@@ -1,6 +1,6 @@
 # Security and data handling
 
-`magpie-privacy-vault` is a manually populated notebook, not a request interceptor, password autofill tool or a viewer for Magpie’s masking history. It has no permission to read any of those data sources. Its only persistence channel is its own plugin options in the installed Magpie host. The page does not call an external service.
+`magpie-privacy-vault` is a manually populated notebook, not a request interceptor, password autofill tool or a viewer for Magpie’s masking history. It has no permission to read any of those data sources. Its only persistence channel is its own plugin options in the installed Magpie host. The page does not call an external service. The masking handoff is a human action: stock Magpie copies a single still-known original, and the user pastes it into the plugin. No Clipboard API monitoring, history reads, automatic ingestion or cross-plugin data feed is involved. The operating system, clipboard history or other applications may retain the copied original; the plugin does not erase it.
 
 ## Where information is visible
 
@@ -16,13 +16,13 @@ The v1 format encrypts the complete record list, including names, tags, values, 
 
 Web Crypto and a local hostname (`localhost`, `127.0.0.1`, `[::1]` or the native host identifier `wails.localhost`) are required. This is not proof that an operator has not forwarded a loopback listener. Do not expose the host through a shared listener or reverse proxy. A recognized native identifier is not evidence of OS-specific testing.
 
-Revealing one record has a 15-second time limit, and hiding the plugin conceals it immediately. With no pending edits, the workspace also locks after five minutes of inactivity or when Magpie signals that the page is hidden. Dirty workspaces skip automatic locking so an edit is not silently lost. Save or export and manually lock before leaving a device. Locking a dirty workspace requires confirmation to discard the pending changes; it is not a save.
+Revealing one record has a 15-second time limit, and hiding the plugin conceals it immediately. Manual lock, five minutes of inactivity, or Magpie hiding the page also locks the workspace. Pending record changes and unfinished entry or handoff forms are encrypted in page-session memory before the live session is released. Draft recovery needs the passphrase and the **same surviving page**. These drafts do not go into host options, browser storage or portable exports. Reload, tab close or host restart discards them. If the browser cannot seal a draft, do not assume it locked successfully: return to the page, save or export accepted records, and retry. JavaScript cannot guarantee zeroization of old values.
 
 ## Protect and recover a vault
 
 * Keep a long, unique passphrase separately. No administrator or recovery service can reset it for existing encrypted copies.
-* Commit edits with **Save** and verify success. Use one editor at a time: Magpie’s plugin options are a whole-document store, not a transactional multi-user database.
-* Store more than one tested **encrypted** backup if the records matter. Practice importing one in an independent profile. Never use a production vault as a test fixture. Check an export before uninstalling the plugin, resetting its options, replacing a saved vault or purging an entry.
+* Commit edits with **Save** and verify success. Use one editor at a time. Stale and over-capacity writes are refused; a timeout or missing acknowledgement is an **unknown outcome**. Preserve an encrypted export, then reopen the profile to check before submitting another write. Magpie’s options store does not provide an atomic conditional update across clients; cooperating pages can coordinate only when they share an available Web Lock.
+* Store more than one tested **encrypted** backup if the records matter. Use **Verify backup** to decrypt a copy into a separate temporary session and report only record counts without merging, replacing or saving any records. Rehearse an actual import in an independent profile separately. Never use a production vault as a test fixture. Check an export before uninstalling the plugin, resetting its options, replacing a saved vault or purging an entry.
 * Rotation sets up a new salt and key for the current session. **Save again** to persist a new encrypted snapshot under the new passphrase. It does not revoke earlier exports or the ability of someone who already knows the old passphrase to open those copies. Purge does not erase old backups, running processes, storage snapshots or media.
 * Zero declared read permissions means **no access to Magpie’s protected data feeds**. It does not mean the page cannot read its own settings, handle user-entered plaintext, or that an untrusted Magpie host is safe. Review your host’s own profile backup or synchronization settings if you need storage to stay on one machine.
 
