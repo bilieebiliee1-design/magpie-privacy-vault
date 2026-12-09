@@ -1,35 +1,34 @@
 # Magpie Privacy Vault
 
-[简体中文](README.zh-CN.md) · [Plugin guide](plugin/README.md)
+[简体中文](README.zh-CN.md) · [Plugin guide](plugin/README.md) · [Security model](plugin/SECURITY.md) · [Changes](CHANGELOG.md) · [Why a casebook? (中文)](plugin/POSITIONING.md)
 
-A place inside stock Magpie to keep private records you choose to add. Search by label and tag, reveal an original with your passphrase, and keep a portable encrypted backup.
+**A personal casebook for reviewing masking findings in stock Magpie.** Record what needs a decision, not the sensitive value itself. When a comparison truly requires an original, you can retain one deliberately, verify your passphrase to see it later, and remove it without losing the review note.
 
-> **This plugin does not read Magpie’s built-in masking records or capture requests.** It manages records you enter or import into the plugin. No patch, build of Magpie, external service or plugin read permissions are required.
+Say a sample identifier was masked during a support run. Record “Check whether the sample ID belongs in shared exports.” Leave the original out. Once checked, mark the finding **Reviewed**. Next week the note still says what you were reviewing without putting the identifier back on screen.
 
-![Stock WebUI with fictional records](plugin/assets/workbench.png)
+![The review desk with fictional cases. The pending shipping-label case has a note, but no retained original.](plugin/assets/casebook-03.png)
 
-## What’s new in 0.2.0
+## Try one finding
 
-- **Archive a masking finding:** Copy one value from Magpie’s own masking view, paste it into the guided form, and explicitly save. No clipboard monitoring or access to masking history.
-- **Encrypted page-session drafts:** Locking seals the unfinished form and unsaved entries. Resume with your passphrase in the same page session. Reloading or restarting clears drafts.
-- **Verify backup:** Check whether an encrypted file or text opens and see its record counts without replacing your current archive.
+1. Open **Plugins → Privacy Vault** in the local Magpie WebUI; create or unlock a vault.
+2. Choose **Record a finding**. Enter a short, non-sensitive note. Leave **Keep an original** off. **Add to casebook** places it in the **Pending review** queue.
+3. Choose **Save in Magpie** and wait for confirmation. Adding a note, marking it reviewed, reopening it or forgetting its original changes the workspace first, **not** the saved profile.
 
-[See the guided handoff in the stock WebUI](plugin/assets/handoff-guide-zh.png).
+The plugin reads no Magpie requests, masking history, mappings or clipboard. A case is **your account of a finding**, not a verified host event. Reviewing one does not change Magpie’s masking policy. Use a password manager for credentials; use this casebook for a small set of decisions you want to revisit.
 
-## Install
+## Install or upgrade
 
-Download and extract [this repository](https://github.com/bilieebiliee1-design/magpie-privacy-vault/archive/refs/heads/main.zip). Install the **plugin** folder with the stock CLI:
+[Download this repository](https://github.com/bilieebiliee1-design/magpie-privacy-vault/archive/refs/heads/main.zip), extract it and install the **plugin** folder, not the repository root. No Magpie patch or rebuild is required.
 
 ```sh
 magpie plugin add "/absolute/path/to/magpie-privacy-vault-main/plugin"
+magpie plugin list
 ```
 
-**Updating from 0.1.0?** Verify an encrypted backup first. Keep the same install path/spec; do not uninstall first because Magpie may delete the stored archive.
+Using the packaged plugin ZIP instead? Extract it and pass the inner `magpie-privacy-vault/plugin/` directory to the same command.
 
-Open the local Magpie WebUI and choose **Plugins → Privacy Vault**. The page needs Web Crypto in a supported loopback browser. Refer to the [plugin guide](plugin/README.md) for backup and recovery, and the [security notes](plugin/SECURITY.md) for limitations.
+**Upgrading from 0.2.0:** export and verify a separate encrypted backup **before** upgrading. Keep the same installation path/spec; do not uninstall first. Existing records retain their originals and stay under **Other records**, without an inferred source or review status. Ordinary-record-only snapshots remain v1; snapshots containing any review case use v2, which 0.2.0 cannot open. Keep your pre-upgrade backup if you may need to go back.
 
-- **Save** writes an encrypted snapshot to this Magpie profile. There is no autosave.
-- **Encrypted copy** gives you encrypted text you can keep in a separate file. Keep at least one verified copy before removing the plugin or changing profiles.
-- **Reveal** verifies your passphrase and hides the original after 15 seconds or when you leave the page.
+For individual original handling, explicit saves, same-page drafts, backup verification and the roughly **56 KiB whole-plugin-options limit**, see the [plugin guide](plugin/README.md). Forgetting an original never changes an older export, a clipboard copy or Magpie’s own data.
 
-The independent [Vault Inspector](companion/README.md) and [legacy source patch](LEGACY.md) are earlier projects. Neither is needed for this plugin. No Marketplace listing is claimed.
+Install directly from this repository. No [Marketplace listing or Community badge](MARKETPLACE.md) is claimed. The [Vault Inspector](companion/README.md) and [old source patch](LEGACY.md) are separate projects and are not required.

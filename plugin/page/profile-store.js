@@ -10,15 +10,17 @@
   const object=o=>o!==null && typeof o==="object" && !Array.isArray(o);
   const fail=code=>{ const e=new Error(code);e.code=code;throw e; };
   const scopedLock="magpie-privacy-vault:profile:encrypted-v1";
-  const fixed={format:"magpie-privacy-vault",version:1,kdf:"PBKDF2-SHA256",iterations:600000,cipher:"AES-256-GCM"};
+  const fixed={format:"magpie-privacy-vault",kdf:"PBKDF2-SHA256",iterations:600000,cipher:"AES-256-GCM"};
   // Never accept arbitrary strings or plaintext JSON as the value sent to the
   // bridge. The crypto engine authenticates at unlock; this is shape checking
-  // (not proof of authenticity) for an engine-produced canonical v1 envelope.
+  // (not proof of authenticity) for an engine-produced v1 or v2 envelope.
+  // The option and lock names intentionally stay the same. Stale saved bases
+  // conflict across versions rather than creating a parallel/overwritten vault.
   function encrypted(text,writing) {
     if(typeof text!=="string" || !text.length) fail("PROFILE_FORMAT");
     if(text.length>(writing?capacityBytes:6*1024*1024)) fail(writing?"PROFILE_LIMIT":"PROFILE_FORMAT");
     let o;try {o=JSON.parse(text);} catch {fail("PROFILE_FORMAT");}
-    if(!object(o) || Object.keys(o).length!==8 ||
+    if(!object(o) || Object.keys(o).length!==8 || !own(o,"version") || (o.version!==1 && o.version!==2) ||
       Object.keys(fixed).some(k=>!own(o,k)||o[k]!==fixed[k]) ||
       !["salt","iv","ct"].every(k=>own(o,k)&&typeof o[k]==="string") ||
       !/^[A-Za-z0-9+/]{22}==$/.test(o.salt) || !/^[A-Za-z0-9+/]{16}$/.test(o.iv) ||

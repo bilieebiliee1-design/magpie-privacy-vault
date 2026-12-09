@@ -1,7 +1,7 @@
 {
   "name": "magpie-privacy-vault",
-  "version": "0.2.0",
-  "description": "A standalone, local encrypted notebook for records you choose to add in Magpie.",
+  "version": "0.3.0",
+  "description": "A local, encrypted review log for masking findings you choose to keep in Magpie.",
   "license": "MIT",
   "keywords": [
     "magpie-plugin",
@@ -16,8 +16,8 @@
   },
   "magpie": {
     "summary": {
-      "en": "A local, encrypted archive for entries you add yourself.",
-      "zh": "在原版 Magpie 手动登记和管理你自己的敏感记录。"
+      "en": "A personal encrypted casebook for masking review. Add selected findings yourself; no automatic import.",
+      "zh": "个人加密脱敏复核档案。手动添加选中的发现，不会自动导入。"
     },
     "page": {
       "title": "Privacy Vault",
@@ -27,7 +27,7 @@
         "zh-TW": "隱私檔案庫"
       },
       "file": "plugin/page/index.html",
-      "icon": "page/icon.svg",
+      "icon": "plugin/page/icon.svg",
       "keepAlive": true
     },
     "permissions": []

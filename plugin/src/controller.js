@@ -17,8 +17,10 @@
   let notice = null, noticeTimer, secretTimer, idleTimer, revealEpoch = 0;
   let zh = /^zh/i.test(navigator.language), languageOverride = false;
   const t = (a,b) => zh ? a : b;
-  const kind = k => ({contact:t("联系信息","Contact"),note:t("私密笔记","Private note"),
-    identifier:t("标识信息","Identifier"),other:t("其他","Other")})[k] || k;
+  // Imported archives can contain user-defined types, including object keys.
+  const kindLabels=new Map([["contact",["联系信息","Contact"]],["note",["私密笔记","Private note"]],
+    ["identifier",["标识信息","Identifier"]],["other",["其他","Other"]]]);
+  const kind=k=>kindLabels.has(k)?t(...kindLabels.get(k)):k;
   const speak = (a,b,sticky=false) => {
     clearTimeout(noticeTimer);
     notice=[a,b]; set("notice",t(a,b));
@@ -42,8 +44,8 @@
     document.documentElement.lang = zh ? "zh-CN" : "en";
     if (notice) set("notice",t(...notice));
     if (verifyNote) set("verify-result",t(...verifyNote));
-    for (const option of document.querySelectorAll("option[data-en][data-zh]")) option.textContent=zh?option.dataset.zh:option.dataset.en;
-    if (el("query").dataset.enPlaceholder) el("query").placeholder=zh?el("query").dataset.zhPlaceholder:el("query").dataset.enPlaceholder;
+    for (const text of document.querySelectorAll("[data-en][data-zh]")) text.textContent=zh?text.dataset.zh:text.dataset.en;
+    for (const field of document.querySelectorAll("[data-en-placeholder][data-zh-placeholder]")) field.placeholder=zh?field.dataset.zhPlaceholder:field.dataset.enPlaceholder;
     if(!busy) render();
   }
   const profile = window.VaultProfileStore.create({
@@ -83,8 +85,13 @@
     b.dataset.action = mode; if(id) b.dataset.id = id;
     return b;
   }
+  const dates=new Map();
   const dtime = v => {
-    try { return new Intl.DateTimeFormat(zh?"zh-CN":"en",{dateStyle:"medium",timeStyle:"short"}).format(new Date(v)); }
+    try {
+      const locale=zh?"zh-CN":"en";
+      if(!dates.has(locale)) dates.set(locale,new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short"}));
+      return dates.get(locale).format(new Date(v));
+    }
     catch { return ""; }
   };
   function conceal() {
@@ -94,28 +101,60 @@
     hide("secret-output");
     el("reveal-pass").value = "";
   }
+  const reviewState = x => x.review?.status || "ordinary";
+  const stateLabel = status => status==="pending" ? t("待复核","Pending") :
+    status==="reviewed" ? t("已复核","Reviewed") : t("普通记录","Ordinary record");
+  function annotate(element, meta) {
+    element.dataset.review=reviewState(meta);
+    element.dataset.hasOriginal=String(meta.hasOriginal);
+  }
   function detail(meta) {
     const area = el("detail");
     area.replaceChildren();
+    delete area.dataset.review; delete area.dataset.hasOriginal;
     if (!meta) {
       area.append(node("p","muted",t("选择记录，查看或编辑其详情。","Select a record to see or edit its details.")));
       return;
     }
+    annotate(area,meta);
     const head = node("div","detail-head");
     const heading=node("h2","",meta.label);
     heading.tabIndex=-1;
     head.append(node("span","badge",kind(meta.kind)), heading);
     const body = node("div","stack");
+    const state=reviewState(meta);
+    const strip=node("div","review-strip");
+    const badge=node("span","badge case-badge",stateLabel(state));
+    badge.dataset.review=state;
+    strip.append(badge,node("span","muted",meta.hasOriginal ?
+      t("已保留原文","Original retained") : t("未保留原文","No original retained")));
+    body.append(strip);
+    if(meta.review) {
+      body.append(node("p","muted",t("由用户手动登记，未经 Magpie 验证。","Manually logged by the user; not verified by Magpie.")));
+      const note=node("div","case-note");
+      note.append(node("strong","",t("复核备注","Review note")),
+        node("p","",meta.review.note || t("暂无备注。","No note yet.")));
+      body.append(note);
+    }
     body.append(node("p","muted",t("最近更新：","Updated: ")+dtime(meta.updatedAt)));
     if(meta.tags.length) {
       const tags = node("div","actions");
       for(const tag of meta.tags) tags.append(node("span","badge",tag));
       body.append(tags);
     }
-    const actions = node("div","actions");
+    const actions = node("div","actions case-actions");
     if (!meta.deletedAt) {
-      actions.append(action(t("验证口令后查看原文","Verify to reveal"),"reveal",meta.id),
-        action(t("编辑","Edit"),"edit",meta.id),action(t("移入回收站","Move to trash"),"trash",meta.id));
+      if(meta.review) {
+        const mark=state==="pending";
+        const b=action(mark?t("标为已复核","Mark reviewed"):t("重新打开","Reopen"),mark?"mark-reviewed":"reopen",meta.id);
+        b.className="primary"; actions.append(b);
+      }
+      actions.append(action(t("编辑","Edit"),"edit",meta.id));
+      if(meta.hasOriginal) {
+        actions.append(action(t("验证口令后查看原文","Verify to reveal"),"reveal",meta.id));
+        if(meta.review) actions.append(action(t("移除原文","Forget original"),"forget-original",meta.id));
+      }
+      actions.append(action(t("移入回收站","Move to trash"),"trash",meta.id));
     } else {
       actions.append(action(t("恢复","Restore"),"restore",meta.id),action(t("永久删除","Delete permanently"),"purge",meta.id));
     }
@@ -124,6 +163,7 @@
   function render() {
     const protectedView = !session || lockQueued || sealing || offscreen();
     hide("gate",!protectedView); hide("workspace",protectedView);
+    el("workspace").dataset.dirty=String(!protectedView && dirty);
     hide("draft-panel",!volatileDraft || sealing);
     hide("local-panel",!stored || !!volatileDraft || sealing || lockQueued);
     hide("new-panel",!!volatileDraft || sealing || lockQueued);
@@ -144,44 +184,54 @@
     const all = session.list();
     const query = el("query").value.trim().toLocaleLowerCase();
     const type = el("kind-filter").value;
+    const scope=el("review-filter").value || "all";
     const matches = all.filter(x => (!!x.deletedAt === recycle) &&
-      (!type || type==="all" || x.kind === type) &&
-      (!query || [x.label,x.kind,kind(x.kind),...x.tags].some(s=>s.toLocaleLowerCase().includes(query))));
+      (!type || type==="all" || x.kind === type) && (scope==="all" || reviewState(x)===scope) &&
+      (!query || [x.label,x.kind,kind(x.kind),...x.tags,x.review?.note || ""].some(s=>s.toLocaleLowerCase().includes(query))));
     const sort = el("sort").value;
     matches.sort((a,b) => sort==="label" ? a.label.localeCompare(b.label) :
       sort==="created" ? b.createdAt.localeCompare(a.createdAt) : b.updatedAt.localeCompare(a.updatedAt));
     const pages = Math.max(1,Math.ceil(matches.length/PAGE));
     page = Math.max(0,Math.min(page,pages-1));
     const rows = el("rows"); rows.replaceChildren();
-    if (!matches.length) rows.append(node("p","muted",query ?
-      t("没有符合条件的记录。","No records match this search.") :
-      recycle ? t("回收站为空。","Trash is empty.") : t("还没有记录。从新建开始。","No records yet. Add one to get started.")));
+    if (!matches.length) rows.append(node("p","muted",query || (type && type!=="all") || scope!=="all" ?
+      t("没有符合条件的记录。请调整搜索或筛选。","No matching records. Adjust your search or filters.") :
+      recycle ? t("回收站为空。","Trash is empty.") : t("还没有记录。可先登记一条脱敏发现，无需保存原文。","No records yet. Log a finding without storing its original.")));
     for (const x of matches.slice(PAGE*page,PAGE*(page+1))) {
       const row = action("", "select", x.id);
-      row.className="record";
+      row.className="record"; annotate(row,x);
       row.setAttribute("aria-pressed",String(selected===x.id));
-      row.append(node("span","record-name",x.label),node("span","badge",kind(x.kind)),
-        node("span","record-meta",dtime(x.updatedAt)));
+      const badge=node("span","badge case-badge",x.review?stateLabel(reviewState(x)):kind(x.kind));
+      badge.dataset.review=reviewState(x);
+      row.append(node("span","record-name",x.label),badge,node("span","record-meta",
+        (x.review?kind(x.kind)+" · ":"")+dtime(x.updatedAt)));
       rows.append(row);
     }
     el("prev").disabled = page<=0;
     el("next").disabled = page>=pages-1;
     set("pager",t("第 ","Page ")+(page+1)+" / "+pages);
     const trashed = all.filter(x=>x.deletedAt).length;
-    set("counts",t(`有效 ${all.length-trashed} · 回收站 ${trashed}`,`${all.length-trashed} active · ${trashed} in trash`));
+    const pending=all.filter(x=>!x.deletedAt && x.review?.status==="pending").length;
+    const reviewed=all.filter(x=>!x.deletedAt && x.review?.status==="reviewed").length;
+    set("counts",t(`有效 ${all.length-trashed} · 待复核 ${pending} · 已复核 ${reviewed} · 回收站 ${trashed}`,
+      `${all.length-trashed} active · ${pending} pending · ${reviewed} reviewed · ${trashed} in trash`));
     el("active").setAttribute("aria-pressed",String(!recycle));
     el("trash").setAttribute("aria-pressed",String(recycle));
     detail(matches.find(x=>x.id===selected));
   }
   const offscreen=()=>document.hidden || mag?.visible===false;
   const scratchIds={
-    editor:["entry-id","entry-label","entry-kind","entry-tags","entry-value"],
-    "handoff-dialog":["handoff-label","handoff-kind","handoff-tags","handoff-value"],
+    editor:["entry-id","entry-label","entry-kind","entry-tags","entry-value","entry-note"],
+    "handoff-dialog":["handoff-label","handoff-kind","handoff-tags","handoff-note","handoff-keep-original","handoff-value"],
   };
   function scratchForm() {
     for(const [dialog,fields] of Object.entries(scratchIds)) {
       if(!el(dialog).open) continue;
-      const d={dialog,fields:fields.map(id=>el(id).value)};
+      const d={dialog,fields:fields.map(id=>{
+        const f=el(id);
+        if(f.type==="checkbox") return f.checked;
+        return f.disabled ? "" : f.value;
+      })};
       return JSON.stringify(d)===formBaseline ? null : d;
     }
     return null;
@@ -195,10 +245,14 @@
     if(!draft || !Object.hasOwn(scratchIds,draft.dialog)) return;
     const ids=scratchIds[draft.dialog];
     if(!Array.isArray(draft.fields) || draft.fields.length!==ids.length ||
-      draft.fields.some(x=>typeof x!=="string")) return;
+      draft.fields.some((x,i)=>typeof x!==(el(ids[i]).type==="checkbox"?"boolean":"string"))) return;
     if(draft.dialog==="editor") editor(draft.fields[0]||null);
     else handoff();
-    ids.forEach((id,i)=>{el(id).value=draft.fields[i];});
+    ids.forEach((id,i)=>{
+      const f=el(id);
+      if(f.type==="checkbox") { f.checked=draft.fields[i]; syncConsent(); }
+      else if(!f.disabled) f.value=draft.fields[i];
+    });
   }
   function scrubWorkspace() {
     conceal();
@@ -209,6 +263,7 @@
     set("verify-result",""); verifyNote=null;
     el("rows").replaceChildren();
     el("detail").replaceChildren();
+    for(const option of el("entry-kind").querySelectorAll("[data-imported-kind]")) option.remove();
     formBaseline="";
   }
   function idle() {
@@ -268,15 +323,19 @@
   }
   function joined(s, persisted) {
     session=s; dirty=false; unlockedFromLocal=persisted; selected=null; page=0; recycle=false;
-    el("query").value="";
+    el("query").value=""; el("review-filter").value="all"; el("kind-filter").selectedIndex=0;
     render(); idle();
   }
-  function updated() { dirty=true; idle(); render(); }
+  // All mutating handlers finish through settle(), which renders once.
+  function updated() { dirty=true; }
   function form(id, run) {
     const f = el(id);
     const submit = async ev => {
       ev.preventDefault();
-      if (busy || sealing || lockQueued || !usable || !f.reportValidity()) return;
+      if (busy || sealing || lockQueued || !usable || offscreen()) return;
+      const note=f.querySelector("#handoff-note, #entry-note");
+      if(note) validateNote(note);
+      if(!f.reportValidity()) return;
       busy=true;
       try { await run(f); }
       catch(e) { generic(e); }
@@ -296,7 +355,7 @@
   }
   function click(id, run) {
     el(id).addEventListener("click", async () => {
-      if (busy || sealing || lockQueued || !usable) return;
+      if (busy || sealing || lockQueued || !usable || offscreen()) return;
       busy=true;
       try { await run(); }
       catch(e) { generic(e); }
@@ -352,9 +411,18 @@
     try {
       await profile.check(request);
       if (lockQueued) return;
-      if (stored && !unlockedFromLocal &&
-        !await confirmAction(t("替换本机档案？","Replace the local archive?"),
+      if(stored) {
+        // Only inspect the public envelope header. Corrupt snapshots may still be
+        // deliberately replaced; a failed header read never counts as an upgrade.
+        const version=text=>{try{return JSON.parse(text)?.version;}catch{return null;}};
+        const upgrade=version(snap)===2 && version(stored)===1;
+        if(upgrade) {
+          if(!await confirmAction(t("升级本机档案到 v2？","Upgrade the saved archive to v2?"),
+            t("此次保存将替换旧的本机档案。插件 0.2 无法打开 v2 档案；若需回退，请先保留 v1 加密备份。以前导出的副本不变。",
+              "This save replaces the previous local archive. Plugin 0.2 cannot open a v2 archive. Keep a v1 encrypted backup first if you need to roll back. Earlier exports are unchanged."))) return;
+        } else if(!unlockedFromLocal && !await confirmAction(t("替换本机档案？","Replace the local archive?"),
           t("此前本机存档将被覆盖。请先在另一处保留其加密副本。","This replaces the previous local snapshot. Keep a separate encrypted copy of it first."))) return;
+      }
       if (lockQueued) return;
       const saved=await profile.save(request);
       stored=saved.envelope; dirty=false; unlockedFromLocal=true;
@@ -392,8 +460,19 @@
     el("edit-form").reset();
     el("entry-id").value=x?.id || "";
     el("entry-label").value=x?.label || "";
-    el("entry-kind").value=x ? (allowedKinds.includes(x.kind) ? x.kind : "other") : "contact";
+    const kindField=el("entry-kind");
+    for(const option of kindField.querySelectorAll("[data-imported-kind]")) option.remove();
+    if(x && !allowedKinds.includes(x.kind)) {
+      const opt=node("option","",x.kind); opt.value=x.kind; opt.dataset.importedKind="1"; kindField.append(opt);
+    }
+    kindField.value=x?.kind || "contact";
     el("entry-tags").value=x?.tags.join(", ") || "";
+    const canEnter=!x || x.hasOriginal;
+    hide("entry-review-fields",!x?.review);
+    el("entry-note").disabled=!x?.review;
+    el("entry-note").value=x?.review?.note || "";
+    hide("entry-original-wrap",!canEnter);
+    el("entry-value").disabled=!canEnter;
     el("entry-value").required=!x;
     el("editor").showModal();
     rememberBaseline();
@@ -403,15 +482,31 @@
     const id=value("entry-id"), original=value("entry-value");
     const patch={label:value("entry-label"),kind:value("entry-kind"),
       tags:[...new Set(value("entry-tags").split(/[,，]/u).map(s=>s.trim()).filter(Boolean))]};
-    if (original || !id) patch.value=original;
-    if (id) { session.update(id,patch); selected=id; }
-    else { selected=session.add(patch); page=0; recycle=false; el("query").value=""; el("kind-filter").selectedIndex=0; }
+    if(id) {
+      const x=session.list().find(r=>r.id===id);
+      if(!x || x.deletedAt) return;
+      if(x.review) patch.review={status:x.review.status,note:value("entry-note")};
+      if(original && x.hasOriginal) patch.value=original;
+      session.update(id,patch); selected=id;
+    } else {
+      patch.value=original; selected=session.add(patch); page=0; recycle=false;
+      el("query").value=""; el("kind-filter").selectedIndex=0; el("review-filter").value="all";
+    }
     f.reset();
     el("editor").close(); updated();
     speak("记录已更新，尚未保存。","Record updated. Changes are not saved yet.");
   });
+  function syncConsent() {
+    const keep=el("handoff-keep-original").checked;
+    const raw=el("handoff-value");
+    if(!keep) raw.value="";
+    raw.disabled=!keep; raw.required=keep;
+    hide("handoff-original-wrap",!keep);
+  }
+  el("handoff-keep-original").addEventListener("change",syncConsent);
+  function resetIntake() { el("handoff-form").reset(); syncConsent(); }
   function handoff() {
-    el("handoff-form").reset();
+    resetIntake();
     el("handoff-dialog").showModal();
     rememberBaseline();
   }
@@ -419,12 +514,14 @@
   form("handoff-form",async f => {
     selected=session.add({label:value("handoff-label"),kind:value("handoff-kind"),
       tags:[...new Set(value("handoff-tags").split(/[,，]/u).map(x=>x.trim()).filter(Boolean))],
-      value:value("handoff-value")});
-    f.reset(); el("handoff-dialog").close();
+      value:el("handoff-keep-original").checked?value("handoff-value"):null,
+      review:{status:"pending",note:value("handoff-note")}});
+    resetIntake(); el("handoff-dialog").close();
     page=0; recycle=false; el("query").value=""; el("kind-filter").selectedIndex=0;
+    if(!["all","pending"].includes(el("review-filter").value)) el("review-filter").value="pending";
     updated();
-    speak("已添加到工作区。请点击「保存到 Magpie」完成本机加密归档。",
-      "Added to the workspace. Choose Save in Magpie to finish the encrypted archive.");
+    speak("已登记为待复核。点击「保存到 Magpie」才会更新加密档案。",
+      "Finding queued for review. Choose Save in Magpie to update the encrypted archive.");
   });
   function clearVerify() { el("verify-form").reset(); set("verify-result",""); verifyNote=null; }
   click("verify-open",async () => { clearVerify();el("verify-dialog").showModal(); });
@@ -480,13 +577,32 @@
   });
   async function delegate(ev) {
     const b=ev.target.closest("[data-action][data-id]");
-    if(!b || busy || !session || lockQueued || sealing) return;
+    if(!b || busy || !session || lockQueued || sealing || offscreen()) return;
     busy=true;
     try {
       const id=b.dataset.id, a=b.dataset.action;
       if(a==="select") { conceal(); selected=id; }
       if(a==="edit") editor(id);
-      if(a==="reveal") { conceal(); selected=id; el("reveal-dialog").showModal(); }
+      if(["reveal","mark-reviewed","reopen","forget-original"].includes(a)) {
+        const meta=session.list().find(x=>x.id===id && !x.deletedAt);
+        if(!meta) return;
+        if(a==="reveal" && meta.hasOriginal) { conceal(); selected=id; el("reveal-dialog").showModal(); }
+        if(meta.review && ((a==="mark-reviewed" && meta.review.status==="pending") ||
+          (a==="reopen" && meta.review.status==="reviewed"))) {
+          const reviewed=a==="mark-reviewed";
+          session.update(id,{review:{status:reviewed?"reviewed":"pending",note:meta.review.note}});
+          updated();
+          speak(reviewed?"已标为已复核，尚未保存。":"已重新打开，尚未保存。",
+            reviewed?"Marked reviewed. Changes are not saved yet.":"Reopened for review. Changes are not saved yet.");
+        }
+        if(a==="forget-original" && meta.review && meta.hasOriginal &&
+          await confirmAction(t("移除此条记录的原文？","Forget the original for this finding?"),
+            t("此操作仅从当前工作区移除原文；复核记录和备注将保留。请明确保存才能更新本机档案。旧备份仍可能包含原文，Magpie 自身的记录不会改变。",
+              "This removes the original from this workspace, keeping the finding and review note. Save to update the local archive. Earlier copies may still contain it. Magpie’s own records are unchanged.")) && !lockQueued && !offscreen()) {
+          conceal(); session.forgetOriginal(id); updated();
+          speak("已从工作区移除原文，尚未保存。","Original removed from the workspace. Changes are not saved yet.");
+        }
+      }
       if(a==="trash") { session.trash(id); selected=null; updated(); }
       if(a==="restore") { session.restore(id); selected=null; updated(); }
       if(a==="purge" && await confirmAction(t("永久删除此记录？","Delete this record permanently?"),
@@ -496,7 +612,14 @@
     } catch(e) { generic(e); }
     finally {
       await settle();
-      if(b.dataset.action==="select" && ev.detail===0) el("detail").querySelector("h2")?.focus();
+      if(ev.detail===0 && !offscreen() && session) {
+        if(b.dataset.action==="select") el("detail").querySelector("h2")?.focus();
+        else if(["mark-reviewed","reopen","forget-original"].includes(b.dataset.action)) {
+          const next=el("detail").querySelector("[data-action=mark-reviewed], [data-action=reopen]") ||
+            el("rows").querySelector("button") || el("review-filter");
+          next.focus();
+        }
+      }
     }
   }
   el("rows").addEventListener("click",delegate);
@@ -505,14 +628,14 @@
     lang: () => {languageOverride=true; zh=!zh;lang();}, active: () => {recycle=false; selected=null; page=0;},
     trash: () => {recycle=true; selected=null; page=0;}, prev: () => page--, next: () => page++,
   })) el(id).addEventListener("click",()=>{ if(id!=="lang"&&(busy||lockQueued||sealing))return; fn(); render(); });
-  for(const id of ["query","kind-filter","sort"])
+  for(const id of ["query","kind-filter","review-filter","sort"])
     el(id).addEventListener(id==="query"?"input":"change",()=>{if(busy||lockQueued||sealing)return;page=0; render(); idle();});
   for(const control of document.querySelectorAll("[data-close]")) control.addEventListener("click", ev=>{
     ev.preventDefault();
     if(control.dataset.close==="reveal-dialog") conceal();
     if(control.dataset.close==="export-dialog") clearExport();
     if(control.dataset.close==="editor") el("edit-form").reset();
-    if(control.dataset.close==="handoff-dialog") el("handoff-form").reset();
+    if(control.dataset.close==="handoff-dialog") resetIntake();
     if(control.dataset.close==="verify-dialog") clearVerify();
     if(control.dataset.close==="rotate-dialog") el("rotate-form").reset();
     el(control.dataset.close)?.close();
@@ -526,7 +649,7 @@
   for(const event of ["cancel","close"]) {
     el("editor").addEventListener(event,()=>el("edit-form").reset());
     el("rotate-dialog").addEventListener(event,()=>el("rotate-form").reset());
-    el("handoff-dialog").addEventListener(event,()=>el("handoff-form").reset());
+    el("handoff-dialog").addEventListener(event,resetIntake);
     el("verify-dialog").addEventListener(event,clearVerify);
   }
   const visibility=()=>{
@@ -540,8 +663,18 @@
   for(const id of ["import-text","verify-text"]) el(id).maxLength=window.VaultCrypto?.limits.envelopeChars || 6291456;
   for(const id of ["entry-value","handoff-value"]) el(id).maxLength=16384;
   for(const id of ["entry-tags","handoff-tags"]) el(id).maxLength=600;
+  const noteLimit=window.VaultCrypto?.limits.reviewNoteChars || 600;
+  function validateNote(field) {
+    const tooLong=Array.from(field.value).length>noteLimit;
+    field.setCustomValidity(tooLong?t(`备注最多 ${noteLimit} 个字符。`,`Use at most ${noteLimit} characters for the note.`):"");
+  }
+  for(const id of ["entry-note","handoff-note"]) {
+    const field=el(id);
+    field.maxLength=2*noteLimit; // HTML counts UTF-16 units; validate code points like the archive.
+    field.addEventListener("input",()=>validateNote(field));
+  }
   for(const pass of document.querySelectorAll('input[type="password"]')) pass.maxLength=512;
-  lang(); refresh();
+  syncConsent(); lang(); refresh();
   const applyLanguage=theme=>{
     if (!languageOverride && typeof theme?.lang==="string") zh=/^zh/i.test(theme.lang);
     lang();

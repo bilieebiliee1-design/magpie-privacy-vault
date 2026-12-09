@@ -1,5 +1,12 @@
 # Change log
 
+## Standalone plugin 0.3.0 · Masking casebook
+
+- Record an individual masking finding with a title, optional review note and **no original by default**. If a particular comparison needs it, explicitly opt in to retain one original. Entries are supplied by the operator, not imported from a host detection stream.
+- See **Pending review**, **Reviewed** and **Other records** separately. Mark a finding reviewed or reopen it; ordinary and legacy records are not assigned an invented source or review state.
+- Forget a case’s retained original while keeping the note and state. A separate explicit save is still required to update the profile; earlier exports, copies elsewhere and text manually included in notes are unchanged.
+- Continue to open v1 archives and write v1 for ordinary-only or empty collections. A collection with any review case, even a trashed case, writes authenticated v2. 0.2.0 cannot open v2. Before upgrading, verify a separate backup and keep the existing install path/spec.
+
 ## Standalone plugin 0.2.0
 
 - Guided, single-record paste from the native Masking view.

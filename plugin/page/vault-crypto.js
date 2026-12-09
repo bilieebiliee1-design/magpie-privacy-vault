@@ -1,4 +1,4 @@
-/* Magpie Privacy Vault | encrypted user-managed archive v1.
+/* Magpie Privacy Vault | encrypted user-managed archive v1 / casebook v2.
  * No network, host calls, browser storage, plaintext exports, or dependencies.
  * CryptoKeys are non-extractable. Unlocked records exist in browser memory;
  * lock discards references, not guaranteed zeroization of JavaScript strings.
@@ -12,12 +12,14 @@
   const limits = Object.freeze({
     envelopeChars: 6291456, plainBytes: 4194304, records: 2000,
     labelChars: 120, kindChars: 40, tags: 12, tagChars: 40, valueBytes: 16384,
-    minPassChars: 12, maxPassChars: 256, scratchBytes: 128*1024,
+    reviewNoteChars: 600, minPassChars: 12, maxPassChars: 256, scratchBytes: 128*1024,
   });
   const FORMAT = "magpie-privacy-vault";
   const ITER = 600000;
-  const fixed = Object.freeze({format:FORMAT, version:1, kdf:"PBKDF2-SHA256", iterations:ITER, cipher:"AES-256-GCM"});
-  const snapshotAAD = enc.encode("Magpie Privacy Vault | snapshot | " + JSON.stringify(fixed));
+  // Keep v1 byte-compatible with published archives. Version is authenticated;
+  // changing even a *supported* header version cannot reinterpret ciphertext.
+  const headerFor=version=>({format:FORMAT,version,kdf:"PBKDF2-SHA256",iterations:ITER,cipher:"AES-256-GCM"});
+  const snapshotAAD=version=>enc.encode("Magpie Privacy Vault | snapshot | "+JSON.stringify(headerFor(version)));
   const reauthAAD = enc.encode("Magpie Privacy Vault | ephemeral reauthentication | v1");
   // Only the UI holds these envelopes, in volatile page memory. The prefix
   // identifies the type/version and the separate AAD prevents substituting
@@ -50,6 +52,14 @@
     good(typeof s==="string" && s.length>0 && s.length<=limits.valueBytes && cleanUnicode(s) && enc.encode(s).byteLength<=limits.valueBytes);
     return s;
   }
+  function review(o) {
+    schema(o,["status","note"]);
+    good(o.status==="pending" || o.status==="reviewed");
+    const s=o.note,max=limits.reviewNoteChars;
+    good(typeof s==="string" && s.length<=2*max && cleanUnicode(s) && Array.from(s).length<=max &&
+      !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u.test(s));
+    return {status:o.status,note:s}; // Detached copy; no retained input reference.
+  }
   function tags(a) {
     good(Array.isArray(a) && a.length<=limits.tags);
     const out=Array.from(a,s=>label(s,limits.tagChars));
@@ -61,10 +71,14 @@
     const n=Date.parse(s);
     good(Number.isFinite(n)&&new Date(n).toISOString()===s,"ARCHIVE_FORMAT");
   }
-  function validateRecord(r) {
-    schema(r,["id","label","kind","tags","value","createdAt","updatedAt","deletedAt"],[],"ARCHIVE_FORMAT");
+  function validateRecord(r,version) {
+    schema(r,["id","label","kind","tags","value","createdAt","updatedAt","deletedAt"],version===2?["review"]:[],"ARCHIVE_FORMAT");
     good(typeof r.id==="string" && /^[0-9a-f]{32}$/.test(r.id),"ARCHIVE_FORMAT");
-    label(r.label, limits.labelChars); label(r.kind, limits.kindChars); tags(r.tags); value(r.value);
+    label(r.label, limits.labelChars); label(r.kind, limits.kindChars); tags(r.tags);
+    const isCase=own(r,"review");
+    if(isCase) review(r.review);
+    // null is an explicit absence, never a valid substitute in an ordinary record.
+    if(!isCase || r.value!==null) value(r.value);
     stamp(r.createdAt); stamp(r.updatedAt); if(r.deletedAt!==null) stamp(r.deletedAt);
     return r;
   }
@@ -108,7 +122,8 @@
   const recordSize = r => enc.encode(JSON.stringify(r)).length + (r.deletedAt===null ? 22 : 0);
   function metadata(r) {
     const {id,label,kind,tags,createdAt,updatedAt,deletedAt}=r;
-    return {id,label,kind,tags:tags.slice(),createdAt,updatedAt,deletedAt};
+    return {id,label,kind,tags:tags.slice(),createdAt,updatedAt,deletedAt,
+      hasOriginal:r.value!==null,review:own(r,"review")?{...r.review}:null};
   }
   function session(key,salt,check,items) {
     const rows=new Map();
@@ -125,7 +140,7 @@
     function liveEpoch(e) { active(); if(e!==epoch) E("CHANGED"); }
     function get(i) { const r=rows.get(i); if(!r) E("NOT_FOUND"); return r; }
     function write(r) {
-      validateRecord(r);
+      validateRecord(r,2);
       const old=rows.get(r.id);
       if(!old && rows.size>=limits.records) E("ARCHIVE_LIMIT");
       const n=total+(old?-recordSize(old):(rows.size?1:0))+recordSize(r);
@@ -148,22 +163,36 @@
     return Object.freeze({
       list() { available();return Array.from(rows.values(),metadata); },
       add(input) {
-        available();schema(input,["label","kind","value"],["tags"]);
+        available();schema(input,["label","kind"],["tags","value","review"]);
+        const isCase=own(input,"review");
+        good(isCase || own(input,"value"));
+        const details=isCase?{review:review(input.review)}:{};
+        const original=isCase && (!own(input,"value") || input.value===null)?null:value(input.value);
         let i=id();while(rows.has(i)) i=id();
         const t=new Date().toISOString();
         write({id:i,label:label(input.label,limits.labelChars),kind:label(input.kind,limits.kindChars),
-          value:value(input.value),tags:tags(own(input,"tags")?input.tags:[]),createdAt:t,updatedAt:t,deletedAt:null});
+          value:original,tags:tags(own(input,"tags")?input.tags:[]),createdAt:t,updatedAt:t,deletedAt:null,...details});
         return i;
       },
       update(i,input) {
         available();const r=get(i);if(r.deletedAt!==null) E("RECORD_STATE");
-        schema(input,[],["label","kind","value","tags"]);good(Object.keys(input).length>0);
+        schema(input,[],["label","kind","value","tags","review"]);good(Object.keys(input).length>0);
         const next={...r};
+        if(own(input,"review")) {
+          if(!own(r,"review")) E("RECORD_STATE"); // Do not relabel legacy notes as findings.
+          next.review=review(input.review);
+        }
         if(own(input,"label")) next.label=label(input.label,limits.labelChars);
         if(own(input,"kind")) next.kind=label(input.kind,limits.kindChars);
         if(own(input,"tags")) next.tags=tags(input.tags);
         if(own(input,"value")) next.value=value(input.value);
         next.updatedAt=new Date().toISOString();write(next);
+      },
+      forgetOriginal(i) {
+        available();const r=get(i);
+        if(r.deletedAt!==null || !own(r,"review")) E("RECORD_STATE");
+        if(r.value===null) E("NO_ORIGINAL");
+        write({...r,value:null,updatedAt:new Date().toISOString()});
       },
       trash(i) { mark(i,true); },restore(i) { mark(i,false); },
       purge(i) {
@@ -172,6 +201,7 @@
       },
       async reveal(i,pwd) {
         available();const r=get(i),e=epoch;if(r.deletedAt!==null) E("RECORD_STATE");
+        if(r.value===null) E("NO_ORIGINAL");
         await authenticate(pwd,e);
         available();liveEpoch(e);if(rows.get(i)!==r) E("CHANGED");
         return r.value;
@@ -204,12 +234,13 @@
       },
       async export() {
         available();const e=epoch,v=rev,iv=random(12),saltText=b64(salt);
-        const plain=enc.encode(JSON.stringify({schema:1,records:Array.from(rows.values())}));
+        const records=Array.from(rows.values()),version=records.some(r=>own(r,"review"))?2:1;
+        const plain=enc.encode(JSON.stringify({schema:version,records}));
         try {
           good(plain.length<=limits.plainBytes,"ARCHIVE_LIMIT");
-          const cipher=await web.subtle.encrypt(aead(iv,snapshotAAD),key,plain);
+          const cipher=await web.subtle.encrypt(aead(iv,snapshotAAD(version)),key,plain);
           available();liveEpoch(e);if(v!==rev) E("CHANGED");
-          return JSON.stringify({...fixed,salt:saltText,iv:b64(iv),ct:b64(new Uint8Array(cipher))});
+          return JSON.stringify({...headerFor(version),salt:saltText,iv:b64(iv),ct:b64(new Uint8Array(cipher))});
         } finally { plain.fill(0); }
       },
       async changePassphrase(oldPwd,newPwd) {
@@ -232,20 +263,22 @@
     ready();
     good(typeof text==="string" && text.length>0 && text.length<=limits.envelopeChars,"ARCHIVE_LIMIT");
     let doc;try {doc=JSON.parse(text);} catch {E("ARCHIVE_FORMAT");}
+    good(dict(doc) && own(doc,"version") && (doc.version===1 || doc.version===2),"ARCHIVE_FORMAT");
+    const fixed=headerFor(doc.version);
     schema(doc,[...Object.keys(fixed),"salt","iv","ct"],[],"ARCHIVE_FORMAT");
     for(const k of Object.keys(fixed)) good(doc[k]===fixed[k],"ARCHIVE_FORMAT");
     const salt=unb64(doc.salt,16,16),iv=unb64(doc.iv,12,12);
     const cipher=unb64(doc.ct,16,limits.plainBytes+16);
     const key=await derive(password,salt);
     let plain;
-    try {plain=new Uint8Array(await web.subtle.decrypt(aead(iv,snapshotAAD),key,cipher));}
+    try {plain=new Uint8Array(await web.subtle.decrypt(aead(iv,snapshotAAD(doc.version)),key,cipher));}
     catch {E("AUTH_FAILED");}
     let payload;
     try {
       payload=JSON.parse(dec.decode(plain));
       schema(payload,["schema","records"],[],"ARCHIVE_FORMAT");
-      good(payload.schema===1 && Array.isArray(payload.records) && payload.records.length<=limits.records,"ARCHIVE_FORMAT");
-      for(const row of payload.records) validateRecord(row);
+      good(payload.schema===doc.version && Array.isArray(payload.records) && payload.records.length<=limits.records,"ARCHIVE_FORMAT");
+      for(const row of payload.records) validateRecord(row,doc.version);
     } catch {E("ARCHIVE_FORMAT");} finally {plain.fill(0);}
     return session(key,salt,await proof(key),payload.records);
   }
