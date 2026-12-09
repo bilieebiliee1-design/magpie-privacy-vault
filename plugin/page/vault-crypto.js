@@ -1,0 +1,220 @@
+/* Magpie Privacy Vault | encrypted user-managed archive v1.
+ * No network, host calls, browser storage, plaintext exports, or dependencies.
+ * CryptoKeys are non-extractable. Unlocked records exist in browser memory;
+ * lock discards references, not guaranteed zeroization of JavaScript strings.
+ */
+(() => {
+  "use strict";
+
+  const web = globalThis.crypto;
+  const enc = new TextEncoder();
+  const dec = new TextDecoder("utf-8", { fatal: true });
+  const limits = Object.freeze({
+    envelopeChars: 6291456, plainBytes: 4194304, records: 2000,
+    labelChars: 120, kindChars: 40, tags: 12, tagChars: 40, valueBytes: 16384,
+    minPassChars: 12, maxPassChars: 256,
+  });
+  const FORMAT = "magpie-privacy-vault";
+  const ITER = 600000;
+  const fixed = Object.freeze({format:FORMAT, version:1, kdf:"PBKDF2-SHA256", iterations:ITER, cipher:"AES-256-GCM"});
+  const snapshotAAD = enc.encode("Magpie Privacy Vault | snapshot | " + JSON.stringify(fixed));
+  const reauthAAD = enc.encode("Magpie Privacy Vault | ephemeral reauthentication | v1");
+  const E = (code) => { const error = new Error(code); error.code=code; throw error; };
+  const good = (v, code="INVALID_INPUT") => { if(!v) E(code); };
+  const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+  const dict = o => o !== null && typeof o === "object" && !Array.isArray(o);
+  function schema(o, required, optional=[], code="INVALID_INPUT") {
+    good(dict(o),code);
+    const fields=Object.keys(o);
+    good(fields.length<=required.length+optional.length && fields.every(k=>required.includes(k)||optional.includes(k)) && required.every(k=>own(o,k)),code);
+  }
+  const cleanUnicode = s => !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(s);
+  function pass(s) {
+    good(typeof s==="string" && s.length<=2*limits.maxPassChars && cleanUnicode(s),"PASSPHRASE");
+    const n=Array.from(s).length;
+    good(n>=limits.minPassChars && n<=limits.maxPassChars,"PASSPHRASE");
+    return s; // Deliberately no trimming or normalization.
+  }
+  function label(s,max) {
+    good(typeof s==="string" && s.length<=2*max && cleanUnicode(s) && s.trim().length>0 && Array.from(s).length<=max && !/[\u0000-\u001F\u007F]/u.test(s));
+    return s;
+  }
+  function value(s) {
+    good(typeof s==="string" && s.length>0 && s.length<=limits.valueBytes && cleanUnicode(s) && enc.encode(s).byteLength<=limits.valueBytes);
+    return s;
+  }
+  function tags(a) {
+    good(Array.isArray(a) && a.length<=limits.tags);
+    const out=Array.from(a,s=>label(s,limits.tagChars));
+    good(new Set(out).size===out.length);
+    return out;
+  }
+  function stamp(s) {
+    good(typeof s==="string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s),"ARCHIVE_FORMAT");
+    const n=Date.parse(s);
+    good(Number.isFinite(n)&&new Date(n).toISOString()===s,"ARCHIVE_FORMAT");
+  }
+  function validateRecord(r) {
+    schema(r,["id","label","kind","tags","value","createdAt","updatedAt","deletedAt"],[],"ARCHIVE_FORMAT");
+    good(typeof r.id==="string" && /^[0-9a-f]{32}$/.test(r.id),"ARCHIVE_FORMAT");
+    label(r.label, limits.labelChars); label(r.kind, limits.kindChars); tags(r.tags); value(r.value);
+    stamp(r.createdAt); stamp(r.updatedAt); if(r.deletedAt!==null) stamp(r.deletedAt);
+    return r;
+  }
+  function ready() {
+    if(!web || !web.subtle || typeof web.getRandomValues!=="function") E("CRYPTO_UNAVAILABLE");
+  }
+  function random(n) { return web.getRandomValues(new Uint8Array(n)); }
+  function id() { return Array.from(random(16),b=>b.toString(16).padStart(2,"0")).join(""); }
+  function b64(bytes) {
+    let s="";
+    for(let i=0;i<bytes.length;i+=16384) s+=String.fromCharCode(...bytes.subarray(i,i+16384));
+    return btoa(s);
+  }
+  function unb64(s,min,max) {
+    if(typeof s!=="string" || s.length<4*Math.ceil(min/3) || s.length>4*Math.ceil(max/3) || s.length%4!==0) E("ARCHIVE_FORMAT");
+    let raw;
+    try { raw=atob(s); } catch { E("ARCHIVE_FORMAT"); }
+    good(raw.length>=min && raw.length<=max && btoa(raw)===s,"ARCHIVE_FORMAT");
+    const bytes=new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+    return bytes;
+  }
+  async function derive(password,salt) {
+    const p=enc.encode(pass(password));
+    try {
+      const base=await web.subtle.importKey("raw",p,"PBKDF2",false,["deriveKey"]);
+      return await web.subtle.deriveKey({name:"PBKDF2",salt,iterations:ITER,hash:"SHA-256"},base,
+        {name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+    } finally { p.fill(0); }
+  }
+  function aead(iv,aad) { return {name:"AES-GCM",iv,additionalData:aad,tagLength:128}; }
+  async function proof(key) {
+    const nonce=random(12);
+    const token=await web.subtle.encrypt(aead(nonce,reauthAAD),key,new Uint8Array(0));
+    return {nonce,token};
+  }
+  // Includes the empty object/array overhead and a separator per record.
+  // Reserve enough space to trash any active row, even at the byte quota.
+  // The limit counts JSON bytes including escapes, not just value lengths.
+  const emptySize=enc.encode('{"schema":1,"records":[]}').length;
+  const recordSize = r => enc.encode(JSON.stringify(r)).length + (r.deletedAt===null ? 22 : 0);
+  function metadata(r) {
+    const {id,label,kind,tags,createdAt,updatedAt,deletedAt}=r;
+    return {id,label,kind,tags:tags.slice(),createdAt,updatedAt,deletedAt};
+  }
+  function session(key,salt,check,items) {
+    const rows=new Map();
+    let total=emptySize,epoch=0,rev=0,busy=false;
+    for(const r of items) {
+      good(!rows.has(r.id),"ARCHIVE_FORMAT");
+      total+=recordSize(r)+(rows.size?1:0);
+      good(total<=limits.plainBytes,"ARCHIVE_LIMIT");
+      rows.set(r.id,r);
+    }
+    items=null;
+    function active() { if(!key) E("LOCKED"); }
+    function available() { active(); if(busy) E("BUSY"); }
+    function liveEpoch(e) { active(); if(e!==epoch) E("CHANGED"); }
+    function get(i) { const r=rows.get(i); if(!r) E("NOT_FOUND"); return r; }
+    function write(r) {
+      validateRecord(r);
+      const old=rows.get(r.id);
+      if(!old && rows.size>=limits.records) E("ARCHIVE_LIMIT");
+      const n=total+(old?-recordSize(old):(rows.size?1:0))+recordSize(r);
+      good(n<=limits.plainBytes,"ARCHIVE_LIMIT");
+      total=n;rows.set(r.id,r);rev++;
+    }
+    function mark(i,del) {
+      available();
+      const r=get(i); if((r.deletedAt!==null)===del) E("RECORD_STATE");
+      const t=new Date().toISOString();write({...r,updatedAt:t,deletedAt:del?t:null});
+    }
+    async function authenticate(pwd,e) {
+      const current=check, currentSalt=salt;
+      const candidate=await derive(pwd,currentSalt);
+      liveEpoch(e);
+      try { await web.subtle.decrypt(aead(current.nonce,reauthAAD),candidate,current.token); }
+      catch { E("AUTH_FAILED"); }
+      liveEpoch(e);
+    }
+    return Object.freeze({
+      list() { available();return Array.from(rows.values(),metadata); },
+      add(input) {
+        available();schema(input,["label","kind","value"],["tags"]);
+        let i=id();while(rows.has(i)) i=id();
+        const t=new Date().toISOString();
+        write({id:i,label:label(input.label,limits.labelChars),kind:label(input.kind,limits.kindChars),
+          value:value(input.value),tags:tags(own(input,"tags")?input.tags:[]),createdAt:t,updatedAt:t,deletedAt:null});
+        return i;
+      },
+      update(i,input) {
+        available();const r=get(i);if(r.deletedAt!==null) E("RECORD_STATE");
+        schema(input,[],["label","kind","value","tags"]);good(Object.keys(input).length>0);
+        const next={...r};
+        if(own(input,"label")) next.label=label(input.label,limits.labelChars);
+        if(own(input,"kind")) next.kind=label(input.kind,limits.kindChars);
+        if(own(input,"tags")) next.tags=tags(input.tags);
+        if(own(input,"value")) next.value=value(input.value);
+        next.updatedAt=new Date().toISOString();write(next);
+      },
+      trash(i) { mark(i,true); },restore(i) { mark(i,false); },
+      purge(i) {
+        available();const r=get(i);if(r.deletedAt===null) E("RECORD_STATE");
+        rows.delete(i);total-=recordSize(r)+(rows.size?1:0);rev++;
+      },
+      async reveal(i,pwd) {
+        available();const r=get(i),e=epoch;if(r.deletedAt!==null) E("RECORD_STATE");
+        await authenticate(pwd,e);
+        available();liveEpoch(e);if(rows.get(i)!==r) E("CHANGED");
+        return r.value;
+      },
+      async export() {
+        available();const e=epoch,v=rev,iv=random(12),saltText=b64(salt);
+        const plain=enc.encode(JSON.stringify({schema:1,records:Array.from(rows.values())}));
+        try {
+          good(plain.length<=limits.plainBytes,"ARCHIVE_LIMIT");
+          const cipher=await web.subtle.encrypt(aead(iv,snapshotAAD),key,plain);
+          available();liveEpoch(e);if(v!==rev) E("CHANGED");
+          return JSON.stringify({...fixed,salt:saltText,iv:b64(iv),ct:b64(new Uint8Array(cipher))});
+        } finally { plain.fill(0); }
+      },
+      async changePassphrase(oldPwd,newPwd) {
+        available();pass(newPwd);const e=epoch;busy=true;
+        try {
+          await authenticate(oldPwd,e);
+          const nextSalt=random(16), next=await derive(newPwd,nextSalt), nextCheck=await proof(next);
+          liveEpoch(e);key=next;salt=nextSalt;check=nextCheck;epoch++;rev++;
+        } finally {busy=false;}
+      },
+      lock() { epoch++;rev++;rows.clear();total=emptySize;key=null;salt=null;check=null; }
+    });
+  }
+  async function create(password) {
+    ready();
+    const salt=random(16),key=await derive(password,salt);
+    return session(key,salt,await proof(key),[]);
+  }
+  async function open(text,password) {
+    ready();
+    good(typeof text==="string" && text.length>0 && text.length<=limits.envelopeChars,"ARCHIVE_LIMIT");
+    let doc;try {doc=JSON.parse(text);} catch {E("ARCHIVE_FORMAT");}
+    schema(doc,[...Object.keys(fixed),"salt","iv","ct"],[],"ARCHIVE_FORMAT");
+    for(const k of Object.keys(fixed)) good(doc[k]===fixed[k],"ARCHIVE_FORMAT");
+    const salt=unb64(doc.salt,16,16),iv=unb64(doc.iv,12,12);
+    const cipher=unb64(doc.ct,16,limits.plainBytes+16);
+    const key=await derive(password,salt);
+    let plain;
+    try {plain=new Uint8Array(await web.subtle.decrypt(aead(iv,snapshotAAD),key,cipher));}
+    catch {E("AUTH_FAILED");}
+    let payload;
+    try {
+      payload=JSON.parse(dec.decode(plain));
+      schema(payload,["schema","records"],[],"ARCHIVE_FORMAT");
+      good(payload.schema===1 && Array.isArray(payload.records) && payload.records.length<=limits.records,"ARCHIVE_FORMAT");
+      for(const row of payload.records) validateRecord(row);
+    } catch {E("ARCHIVE_FORMAT");} finally {plain.fill(0);}
+    return session(key,salt,await proof(key),payload.records);
+  }
+  Object.defineProperty(globalThis,"VaultCrypto",{value:Object.freeze({create,open,limits}),configurable:false,writable:false});
+})();

@@ -1,5 +1,5 @@
-# Security reports
+# Security
 
-Use private vulnerability reporting on this repository if GitHub offers it. Otherwise open a minimal issue asking for a private contact; do not include the vulnerability details there. We may need the patch revision, OS, what access an attacker would require, and a synthetic reproduction.
+See the [standalone plugin security notes](plugin/SECURITY.md). The old host source patch is a separate implementation; see its [previous security notes](https://github.com/bilieebiliee1-design/magpie-privacy-vault/blob/cf9756a1cfda3102c3c1ef7f4070a9e5ffbe6118/SECURITY.md).
 
-Never send a vault or snapshot, usable tokens, original archive values, live sign-in links, or browser traces. This is an independently maintained Magpie source patch, not an audited password manager or a hosted multi-tenant service. Existing live masking and the persistent archive have separate access controls.
+Never post an archive, passphrase, plaintext entry, or captured traffic when describing a problem.

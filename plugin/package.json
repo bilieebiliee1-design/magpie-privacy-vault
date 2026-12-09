@@ -1,0 +1,48 @@
+{
+  "name": "magpie-privacy-vault",
+  "version": "0.1.0",
+  "description": "A standalone, local encrypted notebook for records you choose to add in Magpie.",
+  "license": "MIT",
+  "keywords": [
+    "magpie-plugin",
+    "magpie-page",
+    "privacy",
+    "vault"
+  ],
+  "files": [
+    "page/index.html",
+    "page/controller.js",
+    "page/vault-crypto.js",
+    "page/icon.svg",
+    "README.md",
+    "README.zh-CN.md",
+    "SECURITY.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.cjs tests/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bilieebiliee1-design/magpie-privacy-vault.git",
+    "directory": "plugin"
+  },
+  "magpie": {
+    "summary": {
+      "en": "A local, encrypted archive for entries you add yourself.",
+      "zh": "在原版 Magpie 手动登记和管理你自己的敏感记录。"
+    },
+    "page": {
+      "title": "Privacy Vault",
+      "titles": {
+        "zh": "隐私档案库",
+        "zh-CN": "隐私档案库",
+        "zh-TW": "隱私檔案庫"
+      },
+      "file": "page/index.html",
+      "icon": "page/icon.svg"
+    },
+    "permissions": []
+  }
+}

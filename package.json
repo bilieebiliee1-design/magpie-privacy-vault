@@ -1,35 +1,35 @@
 {
-  "name": "magpie-vault-inspector",
+  "name": "magpie-privacy-vault",
   "version": "0.1.0",
-  "description": "A permission-free Magpie page for inspecting and comparing aggregate Privacy Vault doctor reports.",
+  "description": "A standalone, local encrypted notebook for records you choose to add in Magpie.",
   "license": "MIT",
   "keywords": [
     "magpie-plugin",
-    "magpie",
+    "magpie-page",
     "privacy",
-    "diagnostics"
+    "vault"
   ],
-  "files": [
-    "companion/page",
-    "companion/README.md",
-    "LICENSE",
-    "README.md"
-  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bilieebiliee1-design/magpie-privacy-vault.git",
+    "directory": "plugin"
+  },
   "magpie": {
-    "page": {
-      "title": "Vault inspector",
-      "titles": {
-        "zh": "档案诊断台",
-        "zh-CN": "档案诊断台"
-      },
-      "file": "companion/page/index.html",
-      "icon": "companion/page/icon.svg"
-    },
-    "permissions": [],
     "summary": {
-      "en": "Inspect or compare explicitly pasted aggregate Vault Doctor reports locally. No archive access, original values, network requests, or storage.",
-      "zh": "在本地查看或比对手动粘贴的 Vault Doctor 汇总报告。不读取档案或原文，不联网、不保存。"
-    }
+      "en": "A local, encrypted archive for entries you add yourself.",
+      "zh": "在原版 Magpie 手动登记和管理你自己的敏感记录。"
+    },
+    "page": {
+      "title": "Privacy Vault",
+      "titles": {
+        "zh": "隐私档案库",
+        "zh-CN": "隐私档案库",
+        "zh-TW": "隱私檔案庫"
+      },
+      "file": "plugin/page/index.html",
+      "icon": "page/icon.svg"
+    },
+    "permissions": []
   },
   "private": true
 }

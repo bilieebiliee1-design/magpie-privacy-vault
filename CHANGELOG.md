@@ -1,5 +1,16 @@
 # Change log
 
+## Standalone plugin 0.1.0
+
+- Install into an unmodified local Magpie WebUI, with no declared host reads.
+- Create, search, edit, recycle, restore and permanently remove records you supply.
+- Save explicit encrypted profile snapshots; reopen portable encrypted files or text.
+- Protect each reveal with a passphrase and automatically conceal the original.
+- Use the redesigned, responsive Chinese/English workbench.
+
+This is a different install and archive format from the earlier host patch.
+
+
 ## V4 · source release candidate
 
 - Fixed-size archive pages, bounded metadata cache and optional display density and columns.
