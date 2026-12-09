@@ -1,0 +1,28 @@
+goos: linux
+goarch: amd64
+cpu: AMD EPYC 9V74 80-Core Processor                
+BenchmarkPersonalVaultProducer/NoMasks-2     	27522452	         8.969 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPersonalVaultProducer/NoMasks-2     	28759780	         9.924 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPersonalVaultProducer/NoMasks-2     	28442026	         8.573 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPersonalVaultProducer/NonContactOnly-2         	18986010	        13.07 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPersonalVaultProducer/NonContactOnly-2         	18511654	        14.11 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPersonalVaultProducer/NonContactOnly-2         	16860360	        13.47 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPersonalVaultProducer/Eligible1-2              	  353822	       748.5 ns/op	      24 B/op	       1 allocs/op
+BenchmarkPersonalVaultProducer/Eligible1-2              	  377692	       645.7 ns/op	      24 B/op	       1 allocs/op
+BenchmarkPersonalVaultProducer/Eligible1-2              	  381211	       660.0 ns/op	      24 B/op	       1 allocs/op
+BenchmarkPersonalVaultProducer/Repeated16-2             	  315321	      1202 ns/op	      24 B/op	       1 allocs/op
+BenchmarkPersonalVaultProducer/Repeated16-2             	  250209	       813.6 ns/op	      24 B/op	       1 allocs/op
+BenchmarkPersonalVaultProducer/Repeated16-2             	  296638	       810.6 ns/op	      24 B/op	       1 allocs/op
+BenchmarkPersonalVaultProducer/Distinct16-2             	   75002	      3048 ns/op	    1728 B/op	       9 allocs/op
+BenchmarkPersonalVaultProducer/Distinct16-2             	   86625	      2780 ns/op	    1728 B/op	       9 allocs/op
+BenchmarkPersonalVaultProducer/Distinct16-2             	   83671	      2662 ns/op	    1728 B/op	       9 allocs/op
+BenchmarkPersonalVaultProducer/Distinct128-2            	   16542	     14649 ns/op	   12736 B/op	      12 allocs/op
+BenchmarkPersonalVaultProducer/Distinct128-2            	   17096	     14302 ns/op	   12736 B/op	      12 allocs/op
+BenchmarkPersonalVaultProducer/Distinct128-2            	   14661	     16379 ns/op	   12736 B/op	      12 allocs/op
+BenchmarkPersonalVaultProducer/FullQueue16-2            	  489400	       679.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPersonalVaultProducer/FullQueue16-2            	  397963	       528.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPersonalVaultProducer/FullQueue16-2            	  472935	       525.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPersonalVaultUnconfiguredWorker-2              	  141650	      1618 ns/op	     544 B/op	       4 allocs/op
+BenchmarkPersonalVaultUnconfiguredWorker-2              	  179940	      1630 ns/op	     544 B/op	       4 allocs/op
+BenchmarkPersonalVaultUnconfiguredWorker-2              	  180981	      1411 ns/op	     544 B/op	       4 allocs/op
+PASS

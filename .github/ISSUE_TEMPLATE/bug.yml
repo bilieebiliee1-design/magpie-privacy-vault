@@ -1,0 +1,20 @@
+name: Bug report
+description: Report an archive, usability, or performance problem with synthetic data.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: Never attach an archive, backup, password, token, live sign-in link, or a screenshot showing an original. For a security issue, see SECURITY.md.
+  - type: input
+    id: revision
+    attributes:
+      label: Patch, OS, and browser or native runtime
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction with synthetic data
+      description: Include the operation, expected and actual result, and approximate entry count if relevant.
+    validations:
+      required: true

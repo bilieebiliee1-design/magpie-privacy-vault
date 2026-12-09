@@ -1,0 +1,9 @@
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.env
+*.log
+*.har
+privacy-vault/

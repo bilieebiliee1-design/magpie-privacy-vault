@@ -1,0 +1,60 @@
+goos: linux
+goarch: amd64
+pkg: github.com/yetone/magpie/internal/privacyvault
+cpu: AMD EPYC 9V74 80-Core Processor                
+BenchmarkVaultReads/10000/first-2   	     924	    241616 ns/op	   48352 B/op	    1062 allocs/op
+BenchmarkVaultReads/10000/first-2   	     948	    226881 ns/op	   48352 B/op	    1062 allocs/op
+BenchmarkVaultReads/10000/first-2   	     891	    310036 ns/op	   48352 B/op	    1062 allocs/op
+BenchmarkVaultReads/10000/deep-keyset-2         	     932	    239024 ns/op	   48704 B/op	    1068 allocs/op
+BenchmarkVaultReads/10000/deep-keyset-2         	     915	    255142 ns/op	   48704 B/op	    1068 allocs/op
+BenchmarkVaultReads/10000/deep-keyset-2         	     986	    235818 ns/op	   48704 B/op	    1068 allocs/op
+BenchmarkVaultReads/10000/rare-tag-2            	      44	   5427114 ns/op	   12192 B/op	     254 allocs/op
+BenchmarkVaultReads/10000/rare-tag-2            	      48	   4965697 ns/op	   12192 B/op	     254 allocs/op
+BenchmarkVaultReads/10000/rare-tag-2            	      45	   5685627 ns/op	   12192 B/op	     254 allocs/op
+BenchmarkVaultReads/10000/common-tag-2          	     520	    413972 ns/op	   49552 B/op	    1104 allocs/op
+BenchmarkVaultReads/10000/common-tag-2          	     573	    389694 ns/op	   49552 B/op	    1104 allocs/op
+BenchmarkVaultReads/10000/common-tag-2          	     594	    400093 ns/op	   49552 B/op	    1104 allocs/op
+BenchmarkVaultReads/10000/absent-tag-2          	      38	   5391880 ns/op	    1712 B/op	      35 allocs/op
+BenchmarkVaultReads/10000/absent-tag-2          	      39	   5370305 ns/op	    1712 B/op	      35 allocs/op
+BenchmarkVaultReads/10000/absent-tag-2          	      42	   5012181 ns/op	    1712 B/op	      35 allocs/op
+BenchmarkVaultReads/10000/search-hit-2          	     802	    315187 ns/op	   49392 B/op	    1073 allocs/op
+BenchmarkVaultReads/10000/search-hit-2          	     862	    312820 ns/op	   49392 B/op	    1073 allocs/op
+BenchmarkVaultReads/10000/search-hit-2          	     739	    308766 ns/op	   49392 B/op	    1073 allocs/op
+BenchmarkVaultReads/10000/search-miss-2         	      16	  13531059 ns/op	    2480 B/op	      42 allocs/op
+BenchmarkVaultReads/10000/search-miss-2         	      15	  16048968 ns/op	    2480 B/op	      42 allocs/op
+BenchmarkVaultReads/10000/search-miss-2         	      14	  15116592 ns/op	    2480 B/op	      42 allocs/op
+BenchmarkVaultReads/10000/status-2              	     355	    660984 ns/op	     840 B/op	      21 allocs/op
+BenchmarkVaultReads/10000/status-2              	     409	    729089 ns/op	     840 B/op	      21 allocs/op
+BenchmarkVaultReads/10000/status-2              	     394	    640701 ns/op	     840 B/op	      21 allocs/op
+BenchmarkVaultReads/10000/audit-recent-2        	    5466	     51370 ns/op	   15448 B/op	     375 allocs/op
+BenchmarkVaultReads/10000/audit-recent-2        	    4430	     52562 ns/op	   15448 B/op	     375 allocs/op
+BenchmarkVaultReads/10000/audit-recent-2        	    4459	     53677 ns/op	   15448 B/op	     375 allocs/op
+BenchmarkVaultReads/50000/first-2               	     796	    284060 ns/op	   48328 B/op	    1061 allocs/op
+BenchmarkVaultReads/50000/first-2               	     867	    268056 ns/op	   48328 B/op	    1061 allocs/op
+BenchmarkVaultReads/50000/first-2               	     898	    272688 ns/op	   48328 B/op	    1061 allocs/op
+BenchmarkVaultReads/50000/deep-keyset-2         	     910	    296683 ns/op	   48704 B/op	    1068 allocs/op
+BenchmarkVaultReads/50000/deep-keyset-2         	     774	    303046 ns/op	   48704 B/op	    1068 allocs/op
+BenchmarkVaultReads/50000/deep-keyset-2         	     784	    255938 ns/op	   48704 B/op	    1068 allocs/op
+BenchmarkVaultReads/50000/rare-tag-2            	       8	  33023239 ns/op	   49152 B/op	    1070 allocs/op
+BenchmarkVaultReads/50000/rare-tag-2            	       8	  27485021 ns/op	   49152 B/op	    1070 allocs/op
+BenchmarkVaultReads/50000/rare-tag-2            	       8	  27572847 ns/op	   49152 B/op	    1070 allocs/op
+BenchmarkVaultReads/50000/common-tag-2          	     532	    406143 ns/op	   49552 B/op	    1104 allocs/op
+BenchmarkVaultReads/50000/common-tag-2          	     502	    426389 ns/op	   49552 B/op	    1104 allocs/op
+BenchmarkVaultReads/50000/common-tag-2          	     526	    505532 ns/op	   49552 B/op	    1104 allocs/op
+BenchmarkVaultReads/50000/absent-tag-2          	       7	  31580059 ns/op	    1712 B/op	      35 allocs/op
+BenchmarkVaultReads/50000/absent-tag-2          	       7	  29401342 ns/op	    1712 B/op	      35 allocs/op
+BenchmarkVaultReads/50000/absent-tag-2          	       8	  29411588 ns/op	    1712 B/op	      35 allocs/op
+BenchmarkVaultReads/50000/search-hit-2          	     693	    363948 ns/op	   49368 B/op	    1072 allocs/op
+BenchmarkVaultReads/50000/search-hit-2          	     758	    323032 ns/op	   49368 B/op	    1072 allocs/op
+BenchmarkVaultReads/50000/search-hit-2          	     621	    372386 ns/op	   49368 B/op	    1072 allocs/op
+BenchmarkVaultReads/50000/search-miss-2         	       3	  71509706 ns/op	    2480 B/op	      42 allocs/op
+BenchmarkVaultReads/50000/search-miss-2         	       3	  76862030 ns/op	    2480 B/op	      42 allocs/op
+BenchmarkVaultReads/50000/search-miss-2         	       3	  78839208 ns/op	    2480 B/op	      42 allocs/op
+BenchmarkVaultReads/50000/status-2              	      52	   4346552 ns/op	     848 B/op	      21 allocs/op
+BenchmarkVaultReads/50000/status-2              	      60	   3863859 ns/op	     848 B/op	      21 allocs/op
+BenchmarkVaultReads/50000/status-2              	      55	   4658503 ns/op	     848 B/op	      21 allocs/op
+BenchmarkVaultReads/50000/audit-recent-2        	    4168	     59996 ns/op	   15448 B/op	     375 allocs/op
+BenchmarkVaultReads/50000/audit-recent-2        	    4140	     58618 ns/op	   15448 B/op	     375 allocs/op
+BenchmarkVaultReads/50000/audit-recent-2        	    4850	     47516 ns/op	   15448 B/op	     375 allocs/op
+PASS
+ok  	github.com/yetone/magpie/internal/privacyvault	13.378s
